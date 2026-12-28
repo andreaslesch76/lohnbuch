@@ -26,6 +26,7 @@ a{color:inherit;font-weight:600;display:inline-block;padding:8px 0}
 #clock{font-size:clamp(68px,20vw,116px);line-height:1.05;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 #what{font-size:19px;font-weight:600}#ctl{margin-top:14px}#ctl button{border-color:transparent;min-width:104px;min-height:54px;font-size:18px}
 .scene{display:block;width:100%;height:clamp(130px,26vw,220px);margin-top:4px}
+#titel{display:block;width:100%;max-width:900px;aspect-ratio:16/9;max-height:56vh;object-fit:cover;margin:14px auto 0}
 .hill{fill:light-dark(#8fb27a,#33422f)}.stub{fill:light-dark(#dfa51d,#8d650c)}.corn{fill:var(--wheat)}.glas{fill:light-dark(#cfeaf3,#ffe59a)}#ears{fill:none;stroke:light-dark(#b97d0c,#e0ad3c);stroke-width:2.4;stroke-linecap:round}
 .spin{transform-box:fill-box;transform-origin:center}.on .spin{animation:s 3s linear infinite}.on .bob{animation:b .5s ease-in-out infinite alternate}
 @keyframes s{to{transform:rotate(360deg)}}@keyframes b{to{transform:translateY(-1px)}}

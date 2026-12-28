@@ -34,6 +34,18 @@ const work = (j, now = Date.now()) => Math.max(0, (j.bis ?? (j.pauseSeit || now)
 const mins = j => Math.round(work(j) / 6e4), sum = l => l.reduce((a, j) => a + mins(j), 0);
 const gruppen = (l, f) => { const g = new Map(); for (const j of l) { const k = f(j); g.has(k) ? g.get(k).push(j) : g.set(k, [j]) } return [...g] };
 const firma = () => X.S.stamm.firma?.data?.name || '';
+const bild = () => { const r = X.S.stamm.titel, b = r && !r.deleted && r.data?.bild; return typeof b == 'string' && b.startsWith('data:image/jpeg;base64,') ? b : '' };
+/* the photo lives in the database, so only members of the business can see it */
+function titel() { const b = bild(), i = $('titel'); if (i._b !== b) { i._b = b; b ? i.src = b : i.removeAttribute('src'); i.hidden = !b; $('hero').querySelector('.scene').style.display = b ? 'none' : '' } }
+async function klein(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const i = new Image(); i.src = url; await i.decode();
+    const s = Math.min(1, 1280 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * s); c.height = Math.round(i.naturalHeight * s);
+    c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+    for (const q of [.8, .6, .4]) { const d = c.toDataURL('image/jpeg', q); if (d.length < 5e5 || q == .4) return d }
+  } finally { URL.revokeObjectURL(url) }
+}
 const live = (id, art) => stamm(art).some(m => m.id == id) ? id : '';
 const saveJob = (id, j) => { const { id: _, user_id, abgerechnet, ...data } = j; X.setze('einsaetze', id, { user_id: user_id || X.id, abgerechnet: abgerechnet || null, data, deleted: false }) };
 
@@ -42,7 +54,7 @@ const IC = { erf: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>'
 const TABS = CHEF ? [['ueb', 'Übersicht'], ['erf', 'Erfassen'], ['std', 'Stunden'], ['abr', 'Abrechnen'], ['betr', 'Betrieb']] : [['erf', 'Erfassen'], ['std', 'Stunden'], ['not', 'Notizen'], ['kto', 'Konto']];
 const SCENE = `<svg class="scene" viewBox="0 0 800 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 122Q140 88 300 114T620 100T800 116V200H0Z" class="hill"/><path d="M0 146H800V200H0Z" class="stub"/><path d="M500 118Q650 112 800 116V200H500Z" class="corn"/><g id="ears"></g><ellipse cx="385" cy="181" rx="142" ry="8" fill="#0004"/><g class="bob"><path d="M262 84H420V142H284Q262 136 262 112Z" fill="#c92a1c"/><path d="M262 112Q262 136 284 142H420V124H262Z" fill="#8e1a10"/><path d="M284 84 296 62H398L406 84Z" fill="#a72115"/><path d="M414 142V70Q414 60 424 60H452Q462 60 466 70L476 116V142Z" fill="#23271c"/><path d="M422 70H450Q456 70 458 76L466 114H422Z" class="glas"/><path d="M408 54H464V62H408Z" fill="#c92a1c"/><path d="M300 72 238 52 234 60 296 82Z" fill="#c9c9bd"/><path d="M280 96H396V103H280Z" fill="#fff"/><path d="M462 128 520 154 514 168 456 144Z" fill="#6d1209"/><path d="M508 142H524L530 176H502Z" fill="#c92a1c"/></g><g class="spin"><circle cx="536" cy="142" r="27" fill="none" stroke="#23271c" stroke-width="4"/><path d="M536 115V169M509 142H563M517 123 555 161M517 161 555 123" stroke="#23271c" stroke-width="3"/></g><circle cx="436" cy="146" r="35" fill="#1b1d17"/><g class="spin"><circle cx="436" cy="146" r="19" fill="#f4e9c8"/><path d="M436 130V162M420 146H452" stroke="#1b1d17" stroke-width="4"/></g><circle cx="300" cy="159" r="22" fill="#1b1d17"/><g class="spin"><circle cx="300" cy="159" r="11" fill="#f4e9c8"/><path d="M300 150V168M291 159H309" stroke="#1b1d17" stroke-width="3"/></g></svg>`;
 const SEITEN = {
-  erf: `<div class="hero" id="hero"><div class="wrap"><div id="clock">0:00</div><p id="what"></p><p id="where"></p><p id="map"></p><div id="ctl" class="row"></div></div>${SCENE}</div>
+  erf: `<div class="hero" id="hero"><div class="wrap"><div id="clock">0:00</div><p id="what"></p><p id="where"></p><p id="map"></p><div id="ctl" class="row"></div></div>${SCENE}<img id="titel" alt="" hidden></div>
   <div class="wrap"><h2 id="sthead">Neue Arbeit starten</h2><div id="leer"></div><div class="chips" id="works" role="group" aria-label="Arbeit"></div>
   <h3>Fahrzeug</h3><div class="chips" id="fzs" role="group" aria-label="Fahrzeug"></div><h3>Gerät</h3><div class="chips" id="ges" role="group" aria-label="Gerät"></div>
   <div class="two"><div class="full"><label for="s-kunde">Kunde (Betrieb)</label><input id="s-kunde" list="dl-kunden" autocomplete="off" placeholder="Name des Betriebs"><div class="chips" id="kchips"></div></div>
@@ -61,6 +73,7 @@ const SEITEN = {
   <div class="block"><div class="head"><h2>Maschinen</h2><button data-neu="maschine">Neue Maschine</button></div><div id="ml"></div></div>
   <div class="block"><div class="head"><h2>Arbeiten</h2><button data-neu="arbeit">Neue Arbeit</button></div><div id="al"></div></div>
   <div class="block"><h2>Betrieb</h2><div class="two" style="margin-top:12px"><label class="full">Name für Ausdrucke<input id="c-firma" autocomplete="organization" placeholder="z. B. Lohnunternehmen Muster"></label><label class="full">Kunden, Maschinen und Arbeiten aus Datei einlesen<input id="i-start" type="file" accept=".json,application/json"></label></div></div>
+  <div class="block"><h2>Titelbild</h2><p class="mute" style="margin:8px 0 12px">Ein Foto anstelle des gezeichneten Mähdreschers. Es erscheint auch bei allen Mitarbeitern.</p><label>Foto auswählen<input id="i-bild" type="file" accept="image/*"></label><div class="row" style="margin-top:12px"><button id="b-bildweg">Zeichnung wieder anzeigen</button></div></div>
   <div class="block" data-konto></div></div>`
 };
 $('root').innerHTML = `<header class="top"><h1>${CHEF ? 'Lohnbuch Chef' : 'Lohnbuch'}</h1><span id="sync" role="status"></span></header>
@@ -99,7 +112,7 @@ function render() {
 const mapA = (q, t) => `<a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(q)}">${t}</a>`;
 const marks = () => { for (const b of $('kchips').querySelectorAll('[data-k]')) b.setAttribute('aria-pressed', same(b.textContent, $('s-kunde').value)) };
 function erf() {
-  const j = active();
+  const j = active(); titel();
   $('hero').classList.toggle('on', !!j && !j.pauseSeit);
   $('what').textContent = j ? j.arbeit + ' bei ' + kname(j) + (j.pauseSeit ? ' (Pause)' : '') : 'Stunden heute';
   $('where').textContent = j ? [mtxt(j), j.schlag, j.flaeche != null ? nf(j.flaeche) + ' ha' : '', 'seit ' + hm(j.von) + ' Uhr'].filter(Boolean).join(', ') : '';
@@ -329,6 +342,8 @@ if (CHEF) {
   $('m-ma').onchange = e => { mf = e.target.value; e.target.blur(); render() };
   $('b-ein').onclick = () => X.DEMO ? toast('Einladen geht erst mit Supabase') : open({ kind: 'ein' }, `<h2>Mitarbeiter einladen</h2><div class="two">${f('e-name', 'Vor- und Nachname', '', 'full')}</div>` + foot(false, '', 'Code erstellen'));
   $('c-firma').onchange = e => { X.setze('stamm', 'firma', { art: 'firma', data: { name: e.target.value.trim() } }); toast('Gespeichert') };
+  $('i-bild').onchange = async e => { const file = e.target.files[0]; if (!file) return; try { X.setze('stamm', 'titel', { art: 'firma', deleted: false, data: { bild: await klein(file) } }); toast('Titelbild gespeichert') } catch { toast('Dieses Bild lässt sich nicht öffnen. Nimm bitte ein Foto als JPG oder PNG.') } e.target.value = '' };
+  $('b-bildweg').onclick = () => { if (!bild()) return toast('Die Zeichnung ist schon zu sehen'); X.setze('stamm', 'titel', { deleted: true }); toast('Foto entfernt', () => X.setze('stamm', 'titel', { deleted: false })) };
   $('i-start').onchange = async e => {
     const file = e.target.files[0]; if (!file) return;
     try {
