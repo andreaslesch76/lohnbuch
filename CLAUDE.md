@@ -1,0 +1,22 @@
+# Lohnbuch: Hinweise für Claude
+
+Stundenerfassung für Lohnarbeit in der Landwirtschaft. Zwei Apps auf gemeinsamem Code, ohne Build und ohne Bibliotheken. Mit dem Nutzer Deutsch sprechen, einfache Worte. Oberfläche auf Deutsch, per Du.
+
+## Regeln
+- **Dieses Repository ist öffentlich.** Keine Namen, Kunden, Stunden, E-Mail-Adressen, Fotos oder geheimen Schlüssel hineinschreiben. Der "publishable" Schlüssel in `config.js` darf öffentlich sein.
+- Nur Stunden, keine Preise. GPS und Flächenzähler sind zurückgestellt.
+- Passwörter und Konten legt der Nutzer selbst an. Änderungen an der Datenbank vorher mit ihm absprechen.
+- Jede Änderung auf `main` geht über GitHub Pages sofort online. Vorher testen.
+- Bei jeder Änderung an App-Dateien die Nummer in `sw.js` (`lohnbuch-vN`) erhöhen.
+
+## Aufbau
+- `index.html` (Mitarbeiter, `data-app="ma"`) und `chef.html` (Chef, `data-app="chef"`) laden `config.js`, `daten.js`, `app.js`, `app.css`.
+- `daten.js`: Anmeldung, Speicher auf dem Gerät (IndexedDB), Abgleich mit Supabase über REST. Offline zuerst: jede Änderung über `Daten.setze(tabelle, id, felder)`, neuere `ts` gewinnt, gelöscht wird mit `deleted`.
+- `app.js`: gesamte Oberfläche. Alle Ausgaben über `esc()` absichern.
+- `einrichtung/1-datenbank.sql`: Tabellen `mitglieder`, `einladungen`, `stamm` (kunde, maschine, arbeit, firma), `einsaetze`, `notizen` mit Zugriffsregeln. Mitarbeiter sehen nur Eigenes, Abgerechnetes ist für sie gesperrt. Die Datei ist wiederholbar.
+- Titelbild: `stamm` mit der id `titel` (art `firma`), nur für angemeldete Mitglieder sichtbar.
+
+## Testen
+- `config.js` mit leerer `url` und `key` startet den Testbetrieb ohne Anmeldung, nur auf dem Gerät. Nicht so veröffentlichen.
+- Zugriffsregeln lassen sich mit PGlite prüfen: `auth.users`, `auth.uid()` und die Rollen `anon` und `authenticated` nachbilden, dann die SQL-Datei ausführen.
+- Nie gegen die echte Datenbank testen, dort liegen echte Stunden.
