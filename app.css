@@ -61,3 +61,27 @@ dialog form{padding:20px 18px 0}dialog h2{margin-bottom:16px}
 #druck{display:none}
 @media print{:root{color-scheme:light}body{padding:0!important;font-size:11pt}#root>:not(#druck){display:none!important}#druck{display:block}#druck h1{font-size:17pt;margin:4pt 0 12pt}#druck table{width:100%;border-collapse:collapse;font-size:9.5pt}#druck th,#druck td{text-align:left;padding:3pt 6pt 3pt 0;border-bottom:.5pt solid #999;vertical-align:top}#druck .r{text-align:right}#druck .s{width:50%;margin:14pt 0 0 auto;font-size:11pt}#druck tr{break-inside:avoid}}
 .pw{position:relative;display:block;margin-top:4px;font-weight:400}.pw input{padding-right:56px}.auge{position:absolute;right:2px;bottom:1px;width:48px;height:44px;min-height:0;padding:0;border:0;background:none;display:grid;place-items:center}.auge .zu{display:none}.auge[aria-pressed=true] .zu{display:inline}
+/* PC-Ansicht der Chef-App: Menü links, volle Breite, Tabellen */
+.tab{overflow-x:auto;margin-top:18px}.tab table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+.tab th,.tab td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.tab th{font-size:14px;color:var(--mute);font-weight:600;overflow-wrap:normal}
+.tab .r{text-align:right}.tab .z{white-space:nowrap}.tab td .mute{display:block;font-size:14px}.tab tbody tr{cursor:pointer}.tab tbody tr:hover{background:var(--soft)}
+.tab button{min-height:0;border:0;background:none;padding:0;font-size:15px;font-weight:500;white-space:nowrap}
+@media screen and (min-width:1080px){
+[data-app=chef].drin{padding:0 0 40px 210px}
+[data-app=chef].drin .top{padding:14px 32px 10px}
+[data-app=chef] #app .wrap{max-width:1400px;margin:0;padding:28px 32px 0}
+[data-app=chef] nav{inset:0 auto 0 0;width:210px;border-top:0;border-right:1px solid var(--line);background:var(--soft);padding-top:64px}
+[data-app=chef] nav div{display:block}
+[data-app=chef] nav button{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:8px 20px;font-size:16px}
+[data-app=chef] nav button[aria-current=page]{box-shadow:inset 4px 0 var(--red);background:var(--bg)}
+[data-app=chef] #app .go button{flex:0 0 auto;min-width:170px}
+[data-app=chef] .month{justify-content:flex-start}[data-app=chef] .month h2{min-width:270px;text-align:center}
+[data-app=chef] #t-std label,[data-app=chef] #lohn,[data-app=chef] .stats{max-width:720px}
+[data-app=chef] #uebersicht,[data-app=chef] #abr>.item{max-width:900px}
+[data-app=chef] .sum{max-width:480px;margin:18px 0 0 auto}
+[data-app=chef] #t-betr .wrap{columns:2;column-gap:56px}[data-app=chef] #t-betr .block{break-inside:avoid}
+[data-app=chef] .hero{display:flex;align-items:stretch;justify-content:space-between}[data-app=chef] #app .hero .wrap{flex:1;padding:16px 32px 20px}
+[data-app=chef] #clock{font-size:84px}[data-app=chef] #titel{width:400px;height:225px;margin:0;flex:none}[data-app=chef] .scene{width:480px;height:200px;margin:0;flex:none;align-self:flex-end}
+[data-app=chef] #t-erf>.wrap{max-width:1000px}
+[data-app=chef] #toast{left:242px;bottom:24px}
+}

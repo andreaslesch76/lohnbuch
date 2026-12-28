@@ -15,6 +15,7 @@ Stundenerfassung für Lohnarbeit in der Landwirtschaft. Zwei Apps auf gemeinsame
 - `app.js`: gesamte Oberfläche. Alle Ausgaben über `esc()` absichern.
 - `einrichtung/1-datenbank.sql`: Tabellen `mitglieder`, `einladungen`, `stamm` (kunde, maschine, arbeit, firma), `einsaetze`, `notizen` mit Zugriffsregeln. Mitarbeiter sehen nur Eigenes, Abgerechnetes ist für sie gesperrt. Die Datei ist wiederholbar.
 - Beide Apps müssen sich nebeneinander auf einem Handy installieren lassen. Darum hat jedes Manifest als `scope` nur seine eigene Seite, und der Ordner leitet auf `index.html` weiter.
+- PC-Ansicht: nur Chef-App ab 1080 px Breite (letzter Block in `app.css`, `tabelle()` in `app.js`). Das Handy darf sich dadurch nicht ändern.
 - Titelbild: `stamm` mit der id `titel` (art `firma`), nur für angemeldete Mitglieder sichtbar.
 
 ## Testen

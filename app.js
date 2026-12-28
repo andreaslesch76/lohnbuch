@@ -97,6 +97,12 @@ const syncText = () => { const n = X.offen, z = X.zustand; return z == 'test' ? 
 function item(j, mitKunde = true) {
   return `<button class="item" data-job="${esc(j.id)}"><b>${esc(j.arbeit)}</b><b class="r">${md(mins(j))} h</b><span class="mute">${esc([mitKunde ? kname(j) : dDate(j.datum), CHEF ? wer(j.user_id) : '', j.schlag, mtxt(j)].filter(Boolean).join(', '))}</span><span class="r mute">${j.flaeche != null ? nf(j.flaeche) + ' ha / ' : ''}${hm(j.von)} bis ${hm(j.bis)}</span>${j.abgerechnet && mitKunde ? `<span class="mute">Abgerechnet am ${esc(dDate(j.abgerechnet))}</span>` : ''}</button>`;
 }
+/* PC view of the chef app: lists of work become tables, see also the wide rules in app.css */
+const BREIT = matchMedia('(min-width:1080px)'), breit = () => CHEF && BREIT.matches;
+BREIT.addEventListener('change', () => render());
+function tabelle(l, { kunde = true, person = true } = {}) {
+  return `<div class="tab"><table><thead><tr><th>Datum</th>${person ? '<th>Mitarbeiter</th>' : ''}${kunde ? '<th>Kunde</th>' : ''}<th>Arbeit</th><th>Maschine</th><th>Schlag</th><th class="r">ha</th><th>Zeit</th><th class="r">Pause</th><th class="r">Stunden</th>${kunde ? '<th>Abgerechnet</th>' : ''}</tr></thead><tbody>${l.map(j => `<tr data-job="${esc(j.id)}"><td><button data-job="${esc(j.id)}" aria-label="Eintrag vom ${dDate(j.datum)} ändern">${dDate(j.datum)}</button></td>${person ? `<td>${esc(wer(j.user_id))}</td>` : ''}${kunde ? `<td>${esc(kname(j))}</td>` : ''}<td>${esc(j.arbeit)}${j.notiz ? `<span class="mute">${esc(j.notiz)}</span>` : ''}</td><td>${esc(mtxt(j))}</td><td>${esc(j.schlag)}</td><td class="r">${j.flaeche != null ? nf(j.flaeche) : ''}</td><td class="z">${hm(j.von)} bis ${hm(j.bis)}</td><td class="r z">${pmin(j) ? pmin(j) + ' min' : ''}</td><td class="r"><b>${md(mins(j))}</b></td>${kunde ? `<td>${j.abgerechnet ? dDate(j.abgerechnet) : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+}
 function render() {
   $('sync').textContent = syncText();
   const drin = X.me?.aktiv && (!CHEF || X.me.rolle == 'chef') && X.zustand != 'anmelden';
@@ -142,7 +148,7 @@ function std() {
     put($('lohn'), !mf && l.length ? '<h3 style="margin-top:20px">Für den Lohn</h3>' + gruppen(l, j => j.user_id).map(([u, x]) => `<button class="item" data-mf="${esc(u)}"><b>${esc(wer(u))}</b><b class="r">${md(sum(x))} h</b><span class="mute">${tage(x)} ${tage(x) > 1 ? 'Arbeitstage' : 'Arbeitstag'}</span><span class="r mute">${dez(sum(x))} Stunden</span></button>`).join('') : '');
   }
   $('b-mdruck').hidden = $('b-mcsv').hidden = !l.length;
-  put($('list'), gruppen(l, j => j.datum).map(([d, x]) => { const [y, m, t] = d.split('-'); return `<p class="day">${new Date(+y, m - 1, +t).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}, ${md(sum(x))} h</p>` + x.map(j => item(j)).join('') }).join('') || '<div class="empty"><h3>Keine Einträge in diesem Monat</h3><p>Starte eine Arbeit unter Erfassen oder trage sie hier nach.</p></div>');
+  put($('list'), l.length && breit() ? tabelle(l, { person: !mf }) : gruppen(l, j => j.datum).map(([d, x]) => { const [y, m, t] = d.split('-'); return `<p class="day">${new Date(+y, m - 1, +t).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}, ${md(sum(x))} h</p>` + x.map(j => item(j)).join('') }).join('') || '<div class="empty"><h3>Keine Einträge in diesem Monat</h3><p>Starte eine Arbeit unter Erfassen oder trage sie hier nach.</p></div>');
 }
 const openL = k => done().filter(j => !j.abgerechnet && kkey(j) == k).reverse();
 function abr() {
@@ -153,7 +159,7 @@ function abr() {
     return put($('abr'), `<h2>${g.length ? md(g.reduce((a, x) => a + x.s, 0)) + ' h offen' : 'Nichts offen'}</h2><p class="mute" style="margin:6px 0 16px">${g.length ? 'Noch nicht abgerechnet. Kunde antippen für die Aufstellung.' : 'Fertige Arbeiten erscheinen hier, bis du sie abgerechnet hast.'}</p>` + g.map(x => `<button class="item" data-wen="${esc(x.k)}"><b>${esc(kname(x.l[0]))}</b><b class="r">${md(x.s)} h</b><span class="mute">${x.l.length} ${x.l.length > 1 ? 'Einträge' : 'Eintrag'}</span><span></span><span class="bar" style="width:${Math.max(1, x.s / max * 100)}%"></span></button>`).join(''));
   }
   const l = openL(wen), k = X.S.stamm[l.find(j => j.kundeId)?.kundeId]?.data || {}, s = sum(l);
-  put($('abr'), `<button data-back>‹ Alle Kunden</button><h2 style="margin-top:18px">${esc(kname(l[0]))}</h2><p class="mute" style="margin-bottom:14px">${esc([k.ort, k.tel].filter(Boolean).join(', '))}</p>` + l.map(j => item(j, false)).join('') +
+  put($('abr'), `<button data-back>‹ Alle Kunden</button><h2 style="margin-top:18px">${esc(kname(l[0]))}</h2><p class="mute" style="margin-bottom:14px">${esc([k.ort, k.tel].filter(Boolean).join(', '))}</p>` + (breit() ? tabelle(l, { kunde: false }) : l.map(j => item(j, false)).join('')) +
     `<div class="sum">${gruppen(l, j => j.arbeit).map(([n, x]) => `<span>${esc(n)}</span><span>${md(sum(x))} h</span>`).join('')}<b class="big">Summe</b><b class="big">${md(s)} h</b><span>Für die Rechnung</span><b>${dez(s)} Stunden</b></div>
     <div class="row go"><button class="main" data-mark>Als abgerechnet markieren</button><button data-druck>Drucken oder PDF</button><button data-copy>Kopieren</button><button data-csv>CSV für Excel</button></div>`);
 }
@@ -371,7 +377,7 @@ if (CHEF) {
   };
 } else $('nform').addEventListener('submit', e => { e.preventDefault(); const t = $('n-text').value.trim(); $('n-err').textContent = t ? '' : 'Bitte zuerst etwas schreiben.'; if (!t) return; X.setze('notizen', 'n-' + uid(), { user_id: X.id, text: t, erledigt: false }); $('n-text').value = ''; toast('Notiz gespeichert') });
 document.addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b || $('form').contains(b)) return; const d = b.dataset;
+  const b = e.target.closest('button') || e.target.closest('tr[data-job]'); if (!b || $('form').contains(b)) return; const d = b.dataset;
   if (d.t) { tab = d.t; wen = null; render(); scrollTo(0, 0); if (tab == 'betr') ladeEinl() }
   if (d.w) { pick(d.w); render() } if ('m' in d) { d.typ == 'f' ? fz = d.m : ge = d.m; render() } if (d.k) { $('s-kunde').value = sname(d.k); $('s-err').textContent = ''; marks() }
   if ('nach' in d) openJob('e-' + uid(), { j: { ...draft(), user_id: CHEF && tab == 'std' && mf ? mf : X.id } });
