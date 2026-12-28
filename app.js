@@ -1,0 +1,390 @@
+/* Oberfläche für beide Apps. index.html = Mitarbeiter, chef.html = Chef (body data-app). */
+{
+const $ = i => document.getElementById(i), X = window.Daten, CHEF = document.body.dataset.app == 'chef';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const put = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h } };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+const p2 = n => String(n).padStart(2, '0');
+const day = (d = new Date()) => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+const hm = ms => { const d = new Date(ms); return p2(d.getHours()) + ':' + p2(d.getMinutes()) };
+const dDate = s => s.split('-').reverse().join('.');
+const nf = (n, min = 0, max = 2) => n.toLocaleString('de-DE', { minimumFractionDigits: min, maximumFractionDigits: max });
+const num = s => {
+  s = String(s ?? '').trim().replace(/\s/g, ''); if (!s) return null;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  return /^\d+(\.\d*)?$|^\.\d+$/.test(s) ? +s : NaN;
+};
+const show = n => n == null ? '' : String(n).replace('.', ',');
+const md = m => Math.floor(m / 60) + ':' + p2(m % 60), dez = m => nf(m / 60, 2, 2);
+const same = (a, b) => (a || '').trim().toLowerCase() == (b || '').trim().toLowerCase();
+
+/* ---------- Daten lesen ---------- */
+const stamm = art => Object.values(X.S.stamm).filter(r => r.art == art && !r.deleted).map(r => ({ ...r.data, id: r.id })).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'de'));
+const sname = (id, alt = '') => X.S.stamm[id]?.data?.name || alt || '';
+const job = r => ({ ...r.data, id: r.id, user_id: r.user_id, abgerechnet: r.abgerechnet || '' });
+const jobs = () => Object.values(X.S.einsaetze).filter(r => !r.deleted && r.data).map(job);
+const done = () => jobs().filter(j => !j.laeuft).sort((a, b) => b.datum.localeCompare(a.datum) || b.von - a.von);
+const running = () => jobs().filter(j => j.laeuft).sort((a, b) => b.von - a.von);
+const active = () => running().find(j => j.user_id == X.id);
+const wer = id => X.S.mitglieder[id]?.name || 'Unbekannt';
+const team = () => Object.values(X.S.mitglieder).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+const kname = j => sname(j.kundeId, j.kunde) || 'Ohne Kunde', kkey = j => kname(j).trim().toLowerCase();
+const mtxt = j => [sname(j.fzId, j.fahrzeug), sname(j.geId, j.geraet)].filter(Boolean).join(' + ');
+const work = (j, now = Date.now()) => Math.max(0, (j.bis ?? (j.pauseSeit || now)) - j.von - (j.pauseMs || 0));
+const mins = j => Math.round(work(j) / 6e4), sum = l => l.reduce((a, j) => a + mins(j), 0);
+const gruppen = (l, f) => { const g = new Map(); for (const j of l) { const k = f(j); g.has(k) ? g.get(k).push(j) : g.set(k, [j]) } return [...g] };
+const firma = () => X.S.stamm.firma?.data?.name || '';
+const live = (id, art) => stamm(art).some(m => m.id == id) ? id : '';
+const saveJob = (id, j) => { const { id: _, user_id, abgerechnet, ...data } = j; X.setze('einsaetze', id, { user_id: user_id || X.id, abgerechnet: abgerechnet || null, data, deleted: false }) };
+
+/* ---------- Seiten ---------- */
+const IC = { erf: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>', std: '<path d="M4 5h16v15H4zM4 10h16M8 2v5M16 2v5"/>', abr: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>', betr: '<path d="M3 21V10l9-6 9 6v11zM9 21v-7h6v7"/>', ueb: '<path d="M3 12l9-8 9 8M6 10v10h12V10"/><circle cx="12" cy="14" r="2"/>', not: '<path d="M5 3h14v14l-4 4H5zM9 8h6M9 12h6"/>', kto: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>' };
+const TABS = CHEF ? [['ueb', 'Übersicht'], ['erf', 'Erfassen'], ['std', 'Stunden'], ['abr', 'Abrechnen'], ['betr', 'Betrieb']] : [['erf', 'Erfassen'], ['std', 'Stunden'], ['not', 'Notizen'], ['kto', 'Konto']];
+const SCENE = `<svg class="scene" viewBox="0 0 800 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 122Q140 88 300 114T620 100T800 116V200H0Z" class="hill"/><path d="M0 146H800V200H0Z" class="stub"/><path d="M500 118Q650 112 800 116V200H500Z" class="corn"/><g id="ears"></g><ellipse cx="385" cy="181" rx="142" ry="8" fill="#0004"/><g class="bob"><path d="M262 84H420V142H284Q262 136 262 112Z" fill="#c92a1c"/><path d="M262 112Q262 136 284 142H420V124H262Z" fill="#8e1a10"/><path d="M284 84 296 62H398L406 84Z" fill="#a72115"/><path d="M414 142V70Q414 60 424 60H452Q462 60 466 70L476 116V142Z" fill="#23271c"/><path d="M422 70H450Q456 70 458 76L466 114H422Z" class="glas"/><path d="M408 54H464V62H408Z" fill="#c92a1c"/><path d="M300 72 238 52 234 60 296 82Z" fill="#c9c9bd"/><path d="M280 96H396V103H280Z" fill="#fff"/><path d="M462 128 520 154 514 168 456 144Z" fill="#6d1209"/><path d="M508 142H524L530 176H502Z" fill="#c92a1c"/></g><g class="spin"><circle cx="536" cy="142" r="27" fill="none" stroke="#23271c" stroke-width="4"/><path d="M536 115V169M509 142H563M517 123 555 161M517 161 555 123" stroke="#23271c" stroke-width="3"/></g><circle cx="436" cy="146" r="35" fill="#1b1d17"/><g class="spin"><circle cx="436" cy="146" r="19" fill="#f4e9c8"/><path d="M436 130V162M420 146H452" stroke="#1b1d17" stroke-width="4"/></g><circle cx="300" cy="159" r="22" fill="#1b1d17"/><g class="spin"><circle cx="300" cy="159" r="11" fill="#f4e9c8"/><path d="M300 150V168M291 159H309" stroke="#1b1d17" stroke-width="3"/></g></svg>`;
+const SEITEN = {
+  erf: `<div class="hero" id="hero"><div class="wrap"><div id="clock">0:00</div><p id="what"></p><p id="where"></p><p id="map"></p><div id="ctl" class="row"></div></div>${SCENE}</div>
+  <div class="wrap"><h2 id="sthead">Neue Arbeit starten</h2><div id="leer"></div><div class="chips" id="works" role="group" aria-label="Arbeit"></div>
+  <h3>Fahrzeug</h3><div class="chips" id="fzs" role="group" aria-label="Fahrzeug"></div><h3>Gerät</h3><div class="chips" id="ges" role="group" aria-label="Gerät"></div>
+  <div class="two"><div class="full"><label for="s-kunde">Kunde (Betrieb)</label><input id="s-kunde" list="dl-kunden" autocomplete="off" placeholder="Name des Betriebs"><div class="chips" id="kchips"></div></div>
+  <label>Schlag<input id="s-schlag" autocomplete="off" placeholder="z. B. Mühlenfeld"></label><label>Fläche in ha<input id="s-ha" inputmode="decimal" autocomplete="off" placeholder="z. B. 4,5"></label>
+  <label class="full">Beginn (leer = jetzt)<input id="s-von" type="time" autocomplete="off"></label></div>
+  <p class="err" id="s-err" role="alert"></p><div class="row go"><button class="red" id="b-start">Arbeit starten</button><button data-nach>Nachtragen</button></div></div>`,
+  std: `<div class="wrap"><div class="month"><button id="m-prev" aria-label="Vorheriger Monat">‹</button><h2 id="m-name"></h2><button id="m-next" aria-label="Nächster Monat">›</button></div>
+  <div class="stats" id="m-stats"></div>${CHEF ? '<label>Mitarbeiter<select id="m-ma"></select></label><div id="lohn"></div>' : ''}
+  <div class="row go"><button data-nach>Eintrag nachtragen</button><button id="b-mdruck">Drucken oder PDF</button><button id="b-mcsv">CSV für Excel</button></div><div id="list"></div></div>`,
+  abr: '<div class="wrap" id="abr"></div>',
+  ueb: '<div class="wrap"><h2 id="u-head"></h2><div id="uebersicht"></div></div>',
+  not: `<div class="wrap"><h2>Notiz an den Chef</h2><form id="nform"><label for="n-text" class="mute">Was wird gebraucht oder ist aufgefallen?</label><textarea id="n-text" rows="3" maxlength="2000" placeholder="z. B. Messer am Schneidwerk wechseln"></textarea><p class="err" id="n-err" role="alert"></p><div class="row go"><button class="main">Notiz senden</button></div></form><div id="nlist"></div></div>`,
+  kto: '<div class="wrap" data-konto></div>',
+  betr: `<div class="wrap"><div class="block"><div class="head"><h2>Mitarbeiter</h2><button id="b-ein">Einladen</button></div><div id="tl"></div></div>
+  <div class="block"><div class="head"><h2>Kunden</h2><button data-neu="kunde">Neuer Kunde</button></div><div id="kl"></div></div>
+  <div class="block"><div class="head"><h2>Maschinen</h2><button data-neu="maschine">Neue Maschine</button></div><div id="ml"></div></div>
+  <div class="block"><div class="head"><h2>Arbeiten</h2><button data-neu="arbeit">Neue Arbeit</button></div><div id="al"></div></div>
+  <div class="block"><h2>Betrieb</h2><div class="two" style="margin-top:12px"><label class="full">Name für Ausdrucke<input id="c-firma" autocomplete="organization" placeholder="z. B. Lohnunternehmen Muster"></label><label class="full">Kunden, Maschinen und Arbeiten aus Datei einlesen<input id="i-start" type="file" accept=".json,application/json"></label></div></div>
+  <div class="block" data-konto></div></div>`
+};
+$('root').innerHTML = `<header class="top"><h1>${CHEF ? 'Lohnbuch Chef' : 'Lohnbuch'}</h1><span id="sync" role="status"></span></header>
+<main id="login" hidden><div class="wrap schmal"></div></main>
+<div id="app" hidden>${TABS.map(([t]) => `<section id="t-${t}" hidden>${SEITEN[t]}</section>`).join('')}
+<nav aria-label="Bereiche"><div style="--n:${TABS.length}">${TABS.map(([t, n]) => `<button data-t="${t}"><svg viewBox="0 0 24 24">${IC[t]}</svg>${n}</button>`).join('')}</div></nav></div>
+<datalist id="dl-kunden"></datalist><dialog id="dlg"><form id="form" novalidate></form></dialog><div id="toast" role="status" hidden></div><div id="druck"></div>`;
+{ let e = ''; for (let x = 572; x < 800; x += 11) { const h = 108 + (x * 7 % 13); e += `M${x} 176V${h}M${x} ${h + 12}l-4 -7M${x} ${h + 12}l4 -7M${x} ${h + 20}l-4 -6M${x} ${h + 20}l4 -6` } $('ears').innerHTML = `<path d="${e}"/>` }
+const KONTO = `<h2>Mein Konto</h2><p class="mute" data-wer style="margin:6px 0 14px"></p><div class="row"><button data-sync>Jetzt übertragen</button><button data-pw>Passwort ändern</button><button class="del" data-ab>Abmelden</button></div>`;
+for (const el of document.querySelectorAll('[data-konto]')) el.innerHTML = KONTO;
+
+/* ---------- Anzeige ---------- */
+let tab = TABS[0][0], sel = '', fz = '', ge = '', mon = day().slice(0, 7), mf = '', wen = null, D = null, einl = [], loginArt = '';
+function pick(id) { sel = id; const w = stamm('arbeit').find(w => w.id == id), l = done().find(j => j.user_id == X.id && j.arbeitId == id) || w || {}; fz = live(l.fzId, 'maschine'); ge = live(l.geId, 'maschine') }
+function tick() {
+  if (!X.me) return; const j = active();
+  if (j) { const s = Math.floor(work(j) / 1000); $('clock').textContent = Math.floor(s / 3600) + ':' + p2(Math.floor(s / 60) % 60) + ':' + p2(s % 60) }
+  else $('clock').textContent = md(sum(done().filter(x => x.user_id == X.id && x.datum == day())));
+}
+const syncText = () => { const n = X.offen, z = X.zustand; return z == 'test' ? 'Testbetrieb, nur auf diesem Gerät' : z == 'speicher' ? 'Speichern auf dem Gerät nicht möglich' : z == 'abgelehnt' ? 'Einträge vom Server abgelehnt' : z == 'start' ? 'Verbinde' : z == 'anmelden' ? (n ? n + ' nicht übertragen' : '') : n ? n + (n > 1 ? ' Änderungen warten' : ' Änderung wartet') + ' auf Netz' : z == 'netz' ? 'Kein Netz' : 'Alles übertragen' };
+function item(j, mitKunde = true) {
+  return `<button class="item" data-job="${esc(j.id)}"><b>${esc(j.arbeit)}</b><b class="r">${md(mins(j))} h</b><span class="mute">${esc([mitKunde ? kname(j) : dDate(j.datum), CHEF ? wer(j.user_id) : '', j.schlag, mtxt(j)].filter(Boolean).join(', '))}</span><span class="r mute">${j.flaeche != null ? nf(j.flaeche) + ' ha / ' : ''}${hm(j.von)} bis ${hm(j.bis)}</span>${j.abgerechnet && mitKunde ? `<span class="mute">Abgerechnet am ${esc(dDate(j.abgerechnet))}</span>` : ''}</button>`;
+}
+function render() {
+  $('sync').textContent = syncText();
+  const drin = X.me?.aktiv && (!CHEF || X.me.rolle == 'chef') && X.zustand != 'anmelden';
+  $('app').hidden = !drin; $('login').hidden = drin; document.body.classList.toggle('drin', !!drin);
+  if (!drin) return login();
+  loginArt = '';
+  for (const [t] of TABS) $('t-' + t).hidden = t != tab;
+  for (const b of document.querySelectorAll('nav button')) b.dataset.t == tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+  for (const e of document.querySelectorAll('[data-wer]')) e.textContent = X.me.name + ', ' + X.email;
+  put($('dl-kunden'), stamm('kunde').map(k => `<option value="${esc(k.name)}"></option>`).join(''));
+  tick(); ({ erf, std, abr, ueb, not, betr, kto() {} })[tab]();
+}
+const mapA = (q, t) => `<a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(q)}">${t}</a>`;
+const marks = () => { for (const b of $('kchips').querySelectorAll('[data-k]')) b.setAttribute('aria-pressed', same(b.textContent, $('s-kunde').value)) };
+function erf() {
+  const j = active();
+  $('hero').classList.toggle('on', !!j && !j.pauseSeit);
+  $('what').textContent = j ? j.arbeit + ' bei ' + kname(j) + (j.pauseSeit ? ' (Pause)' : '') : 'Stunden heute';
+  $('where').textContent = j ? [mtxt(j), j.schlag, j.flaeche != null ? nf(j.flaeche) + ' ha' : '', 'seit ' + hm(j.von) + ' Uhr'].filter(Boolean).join(', ') : '';
+  const ort = j && X.S.stamm[j.kundeId]?.data?.ort; put($('map'), ort ? mapA(ort, 'Hof in Google Maps öffnen') : '');
+  put($('ctl'), j ? `<button class="red" data-act="stop">Fertig</button><button data-act="pause">${j.pauseSeit ? 'Weiter' : 'Pause'}</button><button data-act="edit">Ändern</button>` : '');
+  $('sthead').textContent = j ? 'Nächste Arbeit' : 'Neue Arbeit starten';
+  $('b-start').textContent = j ? 'Beenden und neu starten' : 'Arbeit starten';
+  const meine = done().filter(x => x.user_id == X.id), use = {}; for (const x of meine) use[x.arbeitId] = (use[x.arbeitId] || 0) + 1;
+  const ws = stamm('arbeit').sort((a, b) => (use[b.id] || 0) - (use[a.id] || 0));
+  if (!ws.some(w => w.id == sel)) pick(ws[0]?.id || '');
+  put($('leer'), ws.length ? '' : `<div class="empty"><p>${CHEF ? 'Lege unter Betrieb zuerst Arbeiten und Maschinen an.' : 'Dein Chef hat noch keine Arbeiten angelegt.'}</p></div>`);
+  fz = live(fz, 'maschine'); ge = live(ge, 'maschine');
+  const neu = a => CHEF ? `<button data-neu="${a}" data-wahl aria-label="Neu anlegen">+ Neu</button>` : '';
+  put($('works'), ws.map(w => `<button data-w="${esc(w.id)}" aria-pressed="${w.id == sel}">${esc(w.name)}</button>`).join('') + neu('arbeit'));
+  for (const [el, art, on, ohne] of [['fzs', 'f', fz, 'Ohne Fahrzeug'], ['ges', 'g', ge, 'Ohne Gerät']]) put($(el), [...stamm('maschine').filter(m => m.typ == art), { id: '', name: ohne }].map(m => `<button data-m="${esc(m.id)}" data-typ="${art}" aria-pressed="${m.id == on}">${esc(m.name)}</button>`).join('') + (CHEF ? `<button data-neu="maschine" data-typ="${art}" data-wahl aria-label="Neu anlegen">+ Neu</button>` : ''));
+  const rec = [...new Set([...meine.map(x => x.kundeId), ...stamm('kunde').map(k => k.id)])].filter(i => X.S.stamm[i] && !X.S.stamm[i].deleted).slice(0, 8);
+  put($('kchips'), rec.map(i => `<button data-k="${esc(i)}">${esc(sname(i))}</button>`).join('') + neu('kunde')); marks();
+}
+const monL = () => done().filter(j => j.datum.startsWith(mon) && (CHEF ? !mf || j.user_id == mf : j.user_id == X.id));
+const monN = () => new Date(+mon.slice(0, 4), +mon.slice(5) - 1, 1).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+const tage = l => new Set(l.map(j => j.user_id + j.datum)).size;
+function std() {
+  const l = monL(); $('m-name').textContent = monN();
+  put($('m-stats'), [[md(sum(l)), 'Stunden'], [tage(l), 'Arbeitstage'], [nf(l.reduce((a, j) => a + (j.flaeche || 0), 0), 0, 1), 'Hektar']].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join(''));
+  if (CHEF) {
+    if (document.activeElement != $('m-ma')) { put($('m-ma'), '<option value="">Alle</option>' + team().map(m => `<option value="${esc(m.user_id)}">${esc(m.name)}</option>`).join('')); $('m-ma').value = mf }
+    put($('lohn'), !mf && l.length ? '<h3 style="margin-top:20px">Für den Lohn</h3>' + gruppen(l, j => j.user_id).map(([u, x]) => `<button class="item" data-mf="${esc(u)}"><b>${esc(wer(u))}</b><b class="r">${md(sum(x))} h</b><span class="mute">${tage(x)} ${tage(x) > 1 ? 'Arbeitstage' : 'Arbeitstag'}</span><span class="r mute">${dez(sum(x))} Stunden</span></button>`).join('') : '');
+  }
+  $('b-mdruck').hidden = $('b-mcsv').hidden = !l.length;
+  put($('list'), gruppen(l, j => j.datum).map(([d, x]) => { const [y, m, t] = d.split('-'); return `<p class="day">${new Date(+y, m - 1, +t).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}, ${md(sum(x))} h</p>` + x.map(j => item(j)).join('') }).join('') || '<div class="empty"><h3>Keine Einträge in diesem Monat</h3><p>Starte eine Arbeit unter Erfassen oder trage sie hier nach.</p></div>');
+}
+const openL = k => done().filter(j => !j.abgerechnet && kkey(j) == k).reverse();
+function abr() {
+  const g = gruppen(done().filter(j => !j.abgerechnet), kkey).map(([k, l]) => ({ k, l, s: sum(l) })).sort((a, b) => b.s - a.s);
+  if (wen && !g.some(x => x.k == wen)) wen = null;
+  if (!wen) {
+    const max = Math.max(1, ...g.map(x => x.s));
+    return put($('abr'), `<h2>${g.length ? md(g.reduce((a, x) => a + x.s, 0)) + ' h offen' : 'Nichts offen'}</h2><p class="mute" style="margin:6px 0 16px">${g.length ? 'Noch nicht abgerechnet. Kunde antippen für die Aufstellung.' : 'Fertige Arbeiten erscheinen hier, bis du sie abgerechnet hast.'}</p>` + g.map(x => `<button class="item" data-wen="${esc(x.k)}"><b>${esc(kname(x.l[0]))}</b><b class="r">${md(x.s)} h</b><span class="mute">${x.l.length} ${x.l.length > 1 ? 'Einträge' : 'Eintrag'}</span><span></span><span class="bar" style="width:${Math.max(1, x.s / max * 100)}%"></span></button>`).join(''));
+  }
+  const l = openL(wen), k = X.S.stamm[l.find(j => j.kundeId)?.kundeId]?.data || {}, s = sum(l);
+  put($('abr'), `<button data-back>‹ Alle Kunden</button><h2 style="margin-top:18px">${esc(kname(l[0]))}</h2><p class="mute" style="margin-bottom:14px">${esc([k.ort, k.tel].filter(Boolean).join(', '))}</p>` + l.map(j => item(j, false)).join('') +
+    `<div class="sum">${gruppen(l, j => j.arbeit).map(([n, x]) => `<span>${esc(n)}</span><span>${md(sum(x))} h</span>`).join('')}<b class="big">Summe</b><b class="big">${md(s)} h</b><span>Für die Rechnung</span><b>${dez(s)} Stunden</b></div>
+    <div class="row go"><button class="main" data-mark>Als abgerechnet markieren</button><button data-druck>Drucken oder PDF</button><button data-copy>Kopieren</button><button data-csv>CSV für Excel</button></div>`);
+}
+const notizen = () => Object.values(X.S.notizen).filter(n => !n.deleted).sort((a, b) => b.ts - a.ts);
+function ueb() {
+  const r = running(), t = done().filter(j => j.datum == day()), n = notizen().filter(n => !n.erledigt);
+  $('u-head').textContent = r.length ? (r.length > 1 ? r.length + ' Arbeiten laufen' : 'Eine Arbeit läuft') : 'Gerade läuft keine Arbeit';
+  put($('uebersicht'), r.map(j => `<button class="item" data-job="${esc(j.id)}"><b>${esc(wer(j.user_id))}</b><b class="r">${j.pauseSeit ? 'Pause' : 'seit ' + hm(j.von)}</b><span class="mute">${esc([j.arbeit + ' bei ' + kname(j), j.schlag, mtxt(j)].filter(Boolean).join(', '))}</span><span class="r mute">${j.datum != day() ? 'vom ' + dDate(j.datum) : ''}</span></button>`).join('') +
+    `<h3>Heute fertig: ${md(sum(t))} h</h3>` + (gruppen(t, j => j.user_id).map(([u, x]) => `<button class="item" data-heute="${esc(u)}"><b>${esc(wer(u))}</b><b class="r">${md(sum(x))} h</b><span class="mute">${esc([...new Set(x.map(kname))].join(', '))}</span></button>`).join('') || '<p class="mute">Heute ist noch nichts eingetragen.</p>') +
+    `<h3>Offene Notizen</h3>` + (n.map(n => `<div class="item"><b class="txt">${esc(n.text)}</b><button data-erl="${esc(n.id)}">Erledigt</button><span class="mute">${esc(wer(n.user_id))}, ${new Date(n.ts).toLocaleDateString('de-DE')}</span></div>`).join('') || '<p class="mute">Keine offenen Notizen.</p>'));
+}
+function not() {
+  put($('nlist'), notizen().filter(n => n.user_id == X.id).slice(0, 50).map(n => `<div class="item"><b class="txt">${esc(n.text)}</b>${n.erledigt ? '<span class="r mute">Erledigt</span>' : `<button class="del" data-ndel="${esc(n.id)}">Löschen</button>`}</div>`).join(''));
+}
+function betr() {
+  const z = (r, unter, rechts = 'Ändern') => `<button class="item" data-st="${esc(r.id)}"><b>${esc(r.name)}</b><span class="r mute">${rechts}</span><span class="mute">${esc(unter)}</span></button>`;
+  put($('tl'), team().map(m => `<button class="item" data-ma="${esc(m.user_id)}"><b>${esc(m.name)}</b><span class="r ${m.aktiv ? 'mute' : 'miss'}">${m.aktiv ? 'Ändern' : 'Gesperrt'}</span><span class="mute">${m.rolle == 'chef' ? 'Chef' : 'Mitarbeiter'}</span></button>`).join('') +
+    einl.map(e => `<div class="item"><b>${esc(e.name)}</b><button data-code="${esc(e.code)}">Code zeigen</button><span class="mute">Eingeladen, noch nicht angemeldet</span></div>`).join(''));
+  const fremd = [...new Map(jobs().filter(j => j.kunde && !stamm('kunde').some(k => k.id == j.kundeId || same(k.name, j.kunde))).map(j => [j.kunde.toLowerCase(), j.kunde])).values()];
+  put($('kl'), fremd.map(n => `<div class="item"><b>${esc(n)}</b><button data-uek="${esc(n)}">Übernehmen</button><span class="mute">Von einem Mitarbeiter eingetragen</span></div>`).join('') + (stamm('kunde').map(k => z(k, [k.ort, k.tel].filter(Boolean).join(', '))).join('') || '<p class="mute">Noch keine Kunden angelegt.</p>'));
+  put($('ml'), [['f', 'Fahrzeuge'], ['g', 'Geräte']].map(([a, t]) => `<p class="day">${t}</p>` + (stamm('maschine').filter(m => m.typ == a).map(m => z(m, '')).join('') || '<p class="mute">Noch nichts angelegt.</p>')).join(''));
+  put($('al'), stamm('arbeit').map(w => z(w, mtxt(w))).join('') || '<p class="mute">Noch keine Arbeiten angelegt.</p>');
+  if (document.activeElement != $('c-firma')) $('c-firma').value = firma();
+}
+async function ladeEinl() { if (!CHEF || X.DEMO) return; try { einl = await X.rest('einladungen?select=code,name&benutzt_am=is.null&gueltig_bis=gt.' + encodeURIComponent(new Date().toISOString())); render() } catch {} }
+
+/* ---------- Anmelden ---------- */
+const CODE = new URLSearchParams(location.hash.slice(1)).get('einladung') || '';
+let regArt = !!CODE;
+function login() {
+  const z = X.zustand, art = z == 'start' ? 'warten' : z == 'anmelden' || !X.id ? (regArt && !CHEF ? 'neu' : 'an') : !X.me ? (z == 'netz' ? 'netz' : 'code') : !X.me.aktiv ? 'zu' : 'falsch';
+  if (loginArt == art) return; loginArt = art;
+  const ab = '<button type="button" data-ab>Abmelden</button>', mail = '<label>E-Mail<input id="l-mail" type="email" autocomplete="username"></label>', err = '<p class="err" id="l-err" role="alert"></p>';
+  $('login').firstElementChild.innerHTML = {
+    warten: '<h2>Verbinde</h2>',
+    an: `<h2>Anmelden</h2><form id="lform">${mail}<label>Passwort<input id="l-pw" type="password" autocomplete="current-password"></label>${err}<div class="row go"><button class="main">Anmelden</button><button type="button" data-verg>Passwort vergessen</button></div></form>${CHEF ? '' : '<p style="margin-top:22px"><button data-reg>Ich habe einen Einladungscode</button></p>'}`,
+    neu: `<h2>Willkommen</h2><p class="mute">Mit dem Code von deinem Chef legst du dein Konto an.</p><form id="lform"><label>Einladungscode<input id="l-code" autocomplete="off" autocapitalize="characters" value="${esc(CODE)}"></label>${mail}<label>Passwort (mindestens 8 Zeichen)<input id="l-pw" type="password" autocomplete="new-password"></label>${err}<div class="row go"><button class="main">Konto anlegen</button><button type="button" data-reg>Ich habe schon ein Konto</button></div></form>`,
+    code: CHEF ? `<h2>Kein Chef-Konto</h2><p>Dieses Konto ist noch nicht als Chef freigeschaltet.</p><div class="row go">${ab}</div>` : `<h2>Einladungscode</h2><p class="mute">Dein Konto gehört noch zu keinem Betrieb. Gib den Code von deinem Chef ein.</p><form id="lform"><label>Einladungscode<input id="l-code" autocomplete="off" value="${esc(CODE)}"></label>${err}<div class="row go"><button class="main">Weiter</button>${ab}</div></form>`,
+    netz: `<h2>Keine Verbindung</h2><p>Für die erste Anmeldung brauchst du Netz.</p><div class="row go"><button class="main" data-sync>Nochmal versuchen</button>${ab}</div>`,
+    zu: `<h2>Zugang gesperrt</h2><p>Dein Zugang wurde gesperrt. Bitte wende dich an deinen Chef.</p><div class="row go">${ab}</div>`,
+    falsch: `<h2>Das ist die Chef-App</h2><p>Dein Konto ist ein Mitarbeiter-Konto.</p><div class="row go"><a href="index.html">Zur Mitarbeiter-App</a>${ab}</div>`
+  }[art];
+}
+$('login').addEventListener('submit', async e => {
+  e.preventDefault(); const art = loginArt, say = t => { if ($('l-err')) $('l-err').textContent = t }, b = e.target.querySelector('.main'), v = i => $(i)?.value || '';
+  if (art != 'code' && (!v('l-mail').trim() || !v('l-pw'))) return say('Bitte E-Mail und Passwort eingeben.');
+  if (art != 'an' && !v('l-code').trim()) return say('Bitte den Einladungscode eingeben.');
+  if (art == 'neu' && v('l-pw').length < 8) return say('Das Passwort braucht mindestens 8 Zeichen.');
+  b.disabled = true; say('');
+  try {
+    const code = v('l-code');
+    if (art == 'an') await X.anmelden(v('l-mail'), v('l-pw'));
+    else {
+      if (art == 'neu') { await X.registrieren(v('l-mail'), v('l-pw')); regArt = false }
+      try { await X.rpc('einladung_einloesen', { p_code: code }) } catch (x) { await X.laden(); render(); say(x.message); return }
+      history.replaceState(null, '', location.pathname); await X.laden();
+    }
+    ladeEinl();
+  } catch (x) { say(x.message) } finally { b.disabled = false }
+});
+
+/* ---------- Dialoge ---------- */
+const f = (id, l, v, x = '') => `<label ${x.includes('full') ? 'class="full"' : ''}>${l}<input id="${id}" value="${esc(v)}" ${x.replace('full', '')} autocomplete="off"></label>`;
+const msel = (id, l, typ, v, alt) => { const o = stamm('maschine').filter(m => m.typ == typ); if (v && !o.some(m => m.id == v)) o.push({ id: v, name: sname(v, alt) }); return `<label>${l}<select id="${id}"><option value="">Ohne</option>${o.map(m => `<option value="${esc(m.id)}"${m.id == v ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>` };
+const vals = () => Object.fromEntries([...$('form').querySelectorAll('input,select,textarea')].map(e => [e.id, e.type == 'checkbox' ? e.checked : e.value]));
+const foot = (del, x = '', ok = 'Speichern') => `<p class="err" id="d-err" role="alert"></p><div class="foot row">${ok ? `<button class="main" type="submit">${ok}</button>` : ''}${x}<button type="button" data-close>Schließen</button>${del ? '<button type="button" class="del" data-del>Löschen</button>' : ''}</div>`;
+function open(d, h) { D = d; $('form').innerHTML = h; if (!$('dlg').open) $('dlg').showModal(); $('dlg').scrollTop = 0; calc() }
+function openJob(id, o = {}) {
+  const j = o.j || (X.S.einsaetze[id] && job(X.S.einsaetze[id])); if (!j) return;
+  if (j.abgerechnet && !CHEF) return open({ kind: 'fest' }, `<h2>${esc(j.arbeit)}</h2><p>${esc(kname(j))}, ${dDate(j.datum)}, ${md(mins(j))} h</p><p class="mute">Schon abgerechnet und deshalb nicht mehr änderbar. Stimmt etwas nicht, sprich bitte mit deinem Chef.</p>` + foot(false, '', ''));
+  const ws = stamm('arbeit'); if (!ws.some(w => w.id == j.arbeitId)) ws.unshift({ id: j.arbeitId || '', name: j.arbeit });
+  open({ kind: 'job', id, j, prev: o.prev, neu: !!o.j }, `<h2>${o.prev ? 'Arbeit beendet' : o.j ? 'Arbeit nachtragen' : 'Eintrag ändern'}</h2><div class="two">
+  ${CHEF ? `<label class="full">Mitarbeiter<select id="j-wer">${team().filter(m => m.aktiv || m.user_id == j.user_id).map(m => `<option value="${esc(m.user_id)}"${m.user_id == j.user_id ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>` : ''}
+  ${f('j-datum', 'Datum', j.datum, 'type="date"')}${f('j-von', 'Beginn', j.von == null ? '' : hm(j.von), 'type="time"')}
+  ${f('j-bis', j.laeuft ? 'Ende (leer = läuft noch)' : 'Ende', j.bis == null ? '' : hm(j.bis), 'type="time"')}${j.pauseSeit ? '' : f('j-pause', 'Pause in Minuten', Math.round((j.pauseMs || 0) / 6e4) || '', 'inputmode="numeric"')}<p class="calc full" id="j-calc"></p>
+  <label class="full">Arbeit<select id="j-arbeit">${ws.map(w => `<option value="${esc(w.id)}"${w.id == (j.arbeitId || '') ? ' selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label>${f('j-kunde', 'Kunde', j.kundeId ? kname(j) : j.kunde, 'full list="dl-kunden"')}
+  ${f('j-schlag', 'Schlag', j.schlag)}${f('j-ha', 'Fläche in ha', show(j.flaeche), 'inputmode="decimal"')}${msel('j-fz', 'Fahrzeug', 'f', j.fzId, j.fahrzeug)}${msel('j-ge', 'Gerät', 'g', j.geId, j.geraet)}
+  <label class="full">Notiz<textarea id="j-notiz" rows="2">${esc(j.notiz)}</textarea></label>${CHEF && !j.laeuft && !o.j ? `<label class="chk full"><input type="checkbox" id="j-abg"${j.abgerechnet ? ' checked' : ''}>Abgerechnet</label>` : ''}</div>` + foot(!o.j, o.prev ? '<button type="button" data-resume>Doch weiterarbeiten</button>' : ''));
+}
+function kundeId(name) {
+  const k = stamm('kunde').find(k => same(k.name, name)); if (k) return k.id;
+  if (!CHEF) return ''; /* the chef takes new names over under Betrieb */
+  const id = 'k-' + uid(); X.setze('stamm', id, { art: 'kunde', data: { name: name.trim(), ort: '', tel: '' } }); return id;
+}
+function readJob() {
+  const { j } = D, v = vals(), n = { ...j }, bad = m => { throw Error(m) }, N = (i, l) => { const x = num(v[i]); if (Number.isNaN(x)) bad(l + ': bitte eine Zahl eingeben, zum Beispiel 4,5.'); return x };
+  if (!v['j-kunde'].trim()) bad('Bitte einen Kunden eintragen.'); if (!v['j-datum']) bad('Bitte ein Datum wählen.'); if (!v['j-von']) bad('Bitte den Beginn eintragen.');
+  if (v['j-wer']) n.user_id = v['j-wer'];
+  const w = X.S.stamm[v['j-arbeit']]; n.arbeitId = v['j-arbeit']; if (n.arbeitId != j.arbeitId && w) n.arbeit = w.data.name; if (!n.arbeit) bad('Bitte eine Arbeit wählen.');
+  n.datum = v['j-datum']; n.schlag = v['j-schlag'].trim(); n.notiz = v['j-notiz'].trim(); n.flaeche = N('j-ha', 'Fläche');
+  n.fzId = v['j-fz']; n.fahrzeug = n.fzId ? sname(n.fzId, j.fahrzeug) : ''; n.geId = v['j-ge']; n.geraet = n.geId ? sname(n.geId, j.geraet) : '';
+  const gleich = n.datum == j.datum && j.von != null && v['j-von'] == hm(j.von), at = t => new Date(n.datum + 'T' + t).getTime();
+  if (!gleich) n.von = at(v['j-von']); if (n.von > Date.now()) bad('Der Beginn liegt in der Zukunft.');
+  if (!v['j-bis']) { if (!j.laeuft) bad('Bitte das Ende eintragen.') }
+  else {
+    if (!gleich || j.bis == null || v['j-bis'] != hm(j.bis)) { n.bis = at(v['j-bis']); if (n.bis < n.von && hm(n.bis) == hm(n.von)) n.bis = n.von; if (n.bis < n.von) { const e = new Date(n.bis); e.setDate(e.getDate() + 1); n.bis = e.getTime() } }
+    if (n.bis > Date.now() + 6e4) bad('Das Ende liegt in der Zukunft. Ging die Arbeit über Mitternacht, wähle das Datum vom Beginn.');
+    if (j.pauseSeit) { n.pauseMs = (j.pauseMs || 0) + Math.max(0, n.bis - j.pauseSeit); n.pauseSeit = null }
+    n.laeuft = false;
+  }
+  if ('j-pause' in v) { const p = N('j-pause', 'Pause') || 0; if (p != Math.round((j.pauseMs || 0) / 6e4)) n.pauseMs = p * 6e4 }
+  if ((n.pauseMs || 0) > (n.bis ?? (n.pauseSeit || Date.now())) - n.von) bad('Die Pause ist länger als die Arbeitszeit.');
+  if ('j-abg' in v) n.abgerechnet = v['j-abg'] ? j.abgerechnet || day() : '';
+  return n;
+}
+function calc() { const c = $('j-calc'); if (!c) return; try { const n = readJob(); c.textContent = 'Arbeitszeit: ' + md(mins(n)) + ' h (' + dez(mins(n)) + ' Stunden)' } catch { c.textContent = 'Die Arbeitszeit erscheint, sobald Beginn und Ende stimmen.' } }
+const ART = { kunde: 'Kunde', maschine: 'Maschine', arbeit: 'Arbeit' };
+function openSt(art, id, wahl, typ = 'f') {
+  const r = id ? X.S.stamm[id].data : {}, neu = { kunde: 'Neuer Kunde', maschine: 'Neue Maschine', arbeit: 'Neue Arbeit' }[art];
+  open({ kind: 'st', art, id: id || art[0] + '-' + uid(), wahl }, `<h2>${id ? ART[art] + ' ändern' : neu}</h2><div class="two">${f('x-name', 'Name', r.name, 'full')}` + {
+    kunde: f('x-ort', 'Anschrift', r.ort, 'full') + f('x-tel', 'Telefon', r.tel, 'full type="tel"') + (r.ort ? `<p class="full">${mapA(r.ort, 'Anschrift in Google Maps öffnen')}</p>` : ''),
+    maschine: `<label class="full">Art<select id="x-typ"><option value="f">Fahrzeug (fährt selbst)</option><option value="g"${(r.typ || typ) == 'g' ? ' selected' : ''}>Gerät (wird angebaut)</option></select></label>`,
+    arbeit: msel('x-fz', 'Übliches Fahrzeug', 'f', id ? r.fzId : wahl ? fz : '') + msel('x-ge', 'Übliches Gerät', 'g', id ? r.geId : wahl ? ge : '')
+  }[art] + '</div>' + foot(id));
+}
+function openCode(code, name) {
+  const link = location.href.replace(/[^/]*(#.*)?$/, '') + 'index.html#einladung=' + code, text = `Hallo ${name}, hier ist dein Zugang zum Lohnbuch: ${link}\nEinladungscode: ${code}`;
+  open({ kind: 'code', text, code }, `<h2>Zugang für ${esc(name)}</h2><p class="code">${esc(code)}</p><p>Schick den Link an ${esc(name)}. Dort legt sich jeder sein Konto mit eigenem Passwort selbst an. Der Code gilt 14 Tage und nur einmal.</p><label style="margin-top:12px">Nachricht<textarea id="e-text" rows="4" readonly>${esc(text)}</textarea></label>` + foot(false, `<button type="button" class="main" data-teilen>${navigator.share ? 'Teilen' : 'Kopieren'}</button><button type="button" class="del" data-zurueck>Einladung löschen</button>`, ''));
+}
+$('form').addEventListener('submit', async e => {
+  e.preventDefault(); const v = vals(), { kind, id, art } = D, say = t => { $('d-err').textContent = t; $('d-err').scrollIntoView({ block: 'center' }) };
+  try {
+    if (kind == 'job') {
+      const n = readJob(), k = v['j-kunde'].trim();
+      if (!(n.kundeId && same(k, kname(n)))) { n.kundeId = kundeId(k); n.kunde = k }
+      saveJob(id, n); if (!n.laeuft) mon = n.datum.slice(0, 7);
+      if (D.neu) { for (const i of ['s-kunde', 's-schlag', 's-ha', 's-von']) $(i).value = ''; marks() }
+    }
+    if (kind == 'st') {
+      const name = v['x-name'].trim(); if (!name) throw Error('Bitte einen Namen eintragen.');
+      if (stamm(art).some(r => r.id != id && same(r.name, name))) throw Error('Diesen Namen gibt es schon.');
+      X.setze('stamm', id, { art, deleted: false, data: art == 'kunde' ? { name, ort: v['x-ort'].trim(), tel: v['x-tel'].trim() } : art == 'maschine' ? { name, typ: v['x-typ'] } : { name, fzId: v['x-fz'], geId: v['x-ge'] } });
+      if (D.wahl) { if (art == 'kunde') $('s-kunde').value = name; if (art == 'arbeit') pick(id); if (art == 'maschine') v['x-typ'] == 'f' ? fz = id : ge = id; render() }
+    }
+    if (kind == 'ein') { const name = v['e-name'].trim(); if (!name) throw Error('Bitte einen Namen eintragen.'); const c = await X.rpc('einladung_anlegen', { p_name: name }); ladeEinl(); return openCode(c, name) }
+    if (kind == 'ma') {
+      const name = v['p-name'].trim(); if (!name) throw Error('Bitte einen Namen eintragen.');
+      await X.rest('mitglieder?user_id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ name, aktiv: v['p-aktiv'] ?? true }) }); X.abgleich();
+    }
+    if (kind == 'pw') { if (v['w-1'].length < 8) throw Error('Das Passwort braucht mindestens 8 Zeichen.'); if (v['w-1'] != v['w-2']) throw Error('Die beiden Passwörter sind nicht gleich.'); await X.passwort(v['w-1']) }
+    $('dlg').close(); toast('Gespeichert');
+  } catch (x) { say(x.message) }
+});
+$('form').addEventListener('input', e => { if (D.kind == 'job' && e.target.id == 'j-arbeit') { const w = X.S.stamm[e.target.value]?.data; if (w) { $('j-fz').value = live(w.fzId, 'maschine'); $('j-ge').value = live(w.geId, 'maschine') } } calc() });
+$('form').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if ('close' in d) $('dlg').close();
+  if ('resume' in d) { if (active()) return $('d-err').textContent = 'Es läuft schon eine andere Arbeit.'; saveJob(D.id, D.prev); $('dlg').close(); tab = 'erf'; render() }
+  if ('del' in d) { const t = D.kind == 'job' ? 'einsaetze' : 'stamm', id = D.id; X.setze(t, id, { deleted: true }); $('dlg').close(); toast('Gelöscht', () => X.setze(t, id, { deleted: false })) }
+  if ('teilen' in d) { if (navigator.share) navigator.share({ text: D.text }).catch(() => {}); else copy(D.text) }
+  if ('zurueck' in d) { try { await X.rest('einladungen?code=eq.' + D.code, { method: 'DELETE' }); $('dlg').close(); ladeEinl(); toast('Einladung gelöscht') } catch (x) { $('d-err').textContent = x.message } }
+});
+let tt; function toast(m, undo) { clearTimeout(tt); const t = $('toast'); t.textContent = m; t.hidden = false; if (undo) { const b = document.createElement('button'); b.textContent = 'Rückgängig'; b.onclick = () => { undo(); t.hidden = true }; t.append(b) } tt = setTimeout(() => t.hidden = true, undo ? 9000 : 2600) }
+
+/* ---------- Bedienung ---------- */
+const beendet = (j, now) => ({ ...j, laeuft: false, bis: now, pauseMs: (j.pauseMs || 0) + (j.pauseSeit ? now - j.pauseSeit : 0), pauseSeit: null });
+function draft() {
+  const w = stamm('arbeit').find(x => x.id == sel) || {}, k = $('s-kunde').value.trim(), kd = stamm('kunde').find(x => same(x.name, k));
+  return { user_id: X.id, datum: day(), von: null, bis: null, pauseMs: 0, pauseSeit: null, laeuft: false, kundeId: kd?.id || '', kunde: kd?.name || k, arbeitId: w.id || '', arbeit: w.name || '', fzId: fz, fahrzeug: sname(fz), geId: ge, geraet: sname(ge), schlag: $('s-schlag').value.trim(), flaeche: num($('s-ha').value) || null, notiz: '', abgerechnet: '' };
+}
+$('b-start').onclick = () => {
+  const say = t => $('s-err').textContent = t; say('');
+  if (!sel) return say('Bitte zuerst eine Arbeit wählen.');
+  if (!$('s-kunde').value.trim()) { $('s-kunde').focus(); return say('Bitte zuerst einen Kunden eintragen.') }
+  if (Number.isNaN(num($('s-ha').value))) return say('Fläche: bitte eine Zahl eingeben, zum Beispiel 4,5.');
+  let von = Date.now(); const t = $('s-von').value, alt = active();
+  if (t) { von = new Date(day() + 'T' + t).getTime(); if (von > Date.now()) { const y = new Date(von); y.setDate(y.getDate() - 1); von = y.getTime(); if (Date.now() - von > 12 * 36e5) return say('Der Beginn liegt in der Zukunft.') } }
+  if (alt && von < (alt.pauseSeit || alt.von)) return say('Der Beginn liegt vor dem Ende der laufenden Arbeit. Beende sie bitte zuerst.');
+  if (alt) { const { id, ...j } = alt; saveJob(id, beendet(j, von)) }
+  const j = draft(); if (!j.kundeId) j.kundeId = kundeId(j.kunde);
+  saveJob('e-' + uid(), { ...j, von, datum: day(new Date(von)), laeuft: true });
+  for (const i of ['s-kunde', 's-schlag', 's-ha', 's-von']) $(i).value = ''; marks(); scrollTo({ top: 0 });
+};
+$('s-kunde').oninput = () => { $('s-err').textContent = ''; marks() };
+$('ctl').onclick = e => {
+  const a = e.target.dataset.act, x = active(); if (!a || !x) return; const { id, ...j } = x, now = Date.now();
+  if (a == 'edit') openJob(id);
+  if (a == 'pause') saveJob(id, j.pauseSeit ? { ...j, pauseMs: (j.pauseMs || 0) + now - j.pauseSeit, pauseSeit: null } : { ...j, pauseSeit: now });
+  if (a == 'stop') { saveJob(id, beendet(j, now)); openJob(id, { prev: j }) }
+};
+const step = n => { mon = day(new Date(+mon.slice(0, 4), +mon.slice(5) - 1 + n, 1)).slice(0, 7); render() };
+$('m-prev').onclick = () => step(-1); $('m-next').onclick = () => step(1);
+$('b-mcsv').onclick = () => csv(monL().reverse(), 'Lohnbuch ' + mon + (mf ? ' ' + wer(mf) : ''));
+$('b-mdruck').onclick = () => drucke((CHEF ? mf ? 'Stunden ' + wer(mf) : 'Stunden aller Mitarbeiter' : 'Stunden ' + X.me.name) + ', ' + monN(), monL().reverse(), CHEF && !mf ? j => wer(j.user_id) : null);
+if (CHEF) {
+  $('m-ma').onchange = e => { mf = e.target.value; e.target.blur(); render() };
+  $('b-ein').onclick = () => X.DEMO ? toast('Einladen geht erst mit Supabase') : open({ kind: 'ein' }, `<h2>Mitarbeiter einladen</h2><div class="two">${f('e-name', 'Vor- und Nachname', '', 'full')}</div>` + foot(false, '', 'Code erstellen'));
+  $('c-firma').onchange = e => { X.setze('stamm', 'firma', { art: 'firma', data: { name: e.target.value.trim() } }); toast('Gespeichert') };
+  $('i-start').onchange = async e => {
+    const file = e.target.files[0]; if (!file) return;
+    try {
+      const b = JSON.parse(await file.text()); if (b.app != 'lohnbuch' || !Array.isArray(b.stamm)) throw 0; let n = 0;
+      for (const r of b.stamm) if (ART[r.art] && /^[\w-]{1,60}$/.test(r.id) && typeof r.data?.name == 'string' && !X.S.stamm[r.id] && !stamm(r.art).some(x => same(x.name, r.data.name))) { X.setze('stamm', r.id, { art: r.art, data: r.data }); n++ }
+      toast(n + ' Einträge übernommen');
+    } catch { toast('Das ist keine Startdatei für das Lohnbuch') } e.target.value = '';
+  };
+} else $('nform').addEventListener('submit', e => { e.preventDefault(); const t = $('n-text').value.trim(); $('n-err').textContent = t ? '' : 'Bitte zuerst etwas schreiben.'; if (!t) return; X.setze('notizen', 'n-' + uid(), { user_id: X.id, text: t, erledigt: false }); $('n-text').value = ''; toast('Notiz gespeichert') });
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b || $('form').contains(b)) return; const d = b.dataset;
+  if (d.t) { tab = d.t; wen = null; render(); scrollTo(0, 0); if (tab == 'betr') ladeEinl() }
+  if (d.w) { pick(d.w); render() } if ('m' in d) { d.typ == 'f' ? fz = d.m : ge = d.m; render() } if (d.k) { $('s-kunde').value = sname(d.k); $('s-err').textContent = ''; marks() }
+  if ('nach' in d) openJob('e-' + uid(), { j: { ...draft(), user_id: CHEF && tab == 'std' && mf ? mf : X.id } });
+  if (d.job) openJob(d.job); if (d.neu) openSt(d.neu, null, 'wahl' in d, d.typ); if (d.st) openSt(X.S.stamm[d.st].art, d.st);
+  if (d.mf) { mf = d.mf; render() } if (d.heute) { mf = d.heute; mon = day().slice(0, 7); tab = 'std'; render(); scrollTo(0, 0) }
+  if (d.wen) { wen = d.wen; render(); scrollTo(0, 0) } if ('back' in d) { wen = null; render() }
+  if (d.uek) { kundeId(d.uek); toast('Als Kunde übernommen') }
+  if (d.erl) { X.setze('notizen', d.erl, { erledigt: true }); toast('Erledigt', () => X.setze('notizen', d.erl, { erledigt: false })) } if (d.ndel) { X.setze('notizen', d.ndel, { deleted: true }); toast('Gelöscht', () => X.setze('notizen', d.ndel, { deleted: false })) }
+  if (d.code) openCode(d.code, einl.find(x => x.code == d.code)?.name || '');
+  if (d.ma) { const m = X.S.mitglieder[d.ma]; open({ kind: X.DEMO ? 'fest' : 'ma', id: d.ma }, `<h2>${esc(m.name)}</h2><div class="two">${f('p-name', 'Name', m.name, 'full')}${d.ma == X.id ? '' : `<label class="chk full"><input type="checkbox" id="p-aktiv"${m.aktiv ? ' checked' : ''}>Darf die App benutzen</label><p class="mute small full">Ohne Häkchen ist der Zugang gesperrt. Die erfassten Stunden bleiben erhalten.</p>`}</div>` + foot(false, '', X.DEMO ? '' : 'Speichern')) }
+  if ('druck' in d) drucke('Lohnarbeiten für ' + kname(openL(wen)[0]), openL(wen), j => j.arbeit);
+  if ('copy' in d) copy(text(openL(wen))); if ('csv' in d) csv(openL(wen), 'Lohnarbeit ' + kname(openL(wen)[0]));
+  if ('mark' in d) { const l = openL(wen).map(j => j.id), set = v => l.forEach(id => X.setze('einsaetze', id, { abgerechnet: v })); set(day()); toast(l.length + (l.length > 1 ? ' Einträge' : ' Eintrag') + ' abgerechnet', () => set(null)) }
+  if ('sync' in d) { await X.abgleich(); toast(syncText()) }
+  if ('pw' in d) X.DEMO ? toast('Im Testbetrieb gibt es kein Passwort') : pwDlg();
+  if ('ab' in d) { if (X.DEMO) return toast('Im Testbetrieb gibt es keine Anmeldung'); if (X.offen && !b.dataset.sicher) { b.dataset.sicher = 1; b.textContent = X.offen + ' Änderungen gehen verloren. Trotzdem abmelden?'; return } delete b.dataset.sicher; b.textContent = 'Abmelden'; regArt = false; await X.abmelden() }
+  if ('reg' in d) { regArt = !regArt; render() }
+  if ('verg' in d) { const m = $('l-mail').value.trim(); if (!m) return $('l-err').textContent = 'Bitte zuerst deine E-Mail eingeben.'; try { await X.vergessen(m); $('l-err').textContent = 'Wenn es das Konto gibt, bekommst du eine E-Mail mit einem Link.' } catch (x) { $('l-err').textContent = x.message } }
+});
+const pwDlg = () => open({ kind: 'pw' }, `<h2>Neues Passwort</h2><div class="two">${f('w-1', 'Neues Passwort (mindestens 8 Zeichen)', '', 'full type="password"')}${f('w-2', 'Noch einmal', '', 'full type="password"')}</div>` + foot());
+
+/* ---------- Ausgabe ---------- */
+const pmin = j => Math.round((j.pauseMs || 0) / 6e4);
+function text(l) { return ['Lohnarbeiten für ' + kname(l[0]), '', ...l.map(j => `${dDate(j.datum)}  ${[j.arbeit, mtxt(j), j.schlag, j.flaeche != null ? nf(j.flaeche) + ' ha' : ''].filter(Boolean).join(', ')}: ${hm(j.von)} bis ${hm(j.bis)} Uhr${pmin(j) ? ', Pause ' + pmin(j) + ' min' : ''} = ${md(mins(j))} h`), '', ...gruppen(l, j => j.arbeit).map(([n, x]) => n + ': ' + dez(sum(x)) + ' Stunden'), 'Summe: ' + dez(sum(l)) + ' Stunden'].join('\n') }
+async function copy(s) { let ok = false; try { await navigator.clipboard.writeText(s); ok = true } catch { const a = document.createElement('textarea'); a.value = s; ($('dlg').open ? $('dlg') : document.body).append(a); a.select(); try { ok = document.execCommand('copy') } catch {} a.remove() } toast(ok ? 'Kopiert' : 'Kopieren wurde vom Browser abgelehnt') }
+function csv(l, name) {
+  const c = v => { v = String(v ?? ''); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"' };
+  const rows = [['Datum', 'Mitarbeiter', 'Kunde', 'Arbeit', 'Fahrzeug', 'Gerät', 'Schlag', 'Fläche ha', 'Von', 'Bis', 'Pause min', 'Stunden', 'Notiz', 'Abgerechnet am'], ...l.map(j => [dDate(j.datum), wer(j.user_id), kname(j), j.arbeit, sname(j.fzId, j.fahrzeug), sname(j.geId, j.geraet), j.schlag, show(j.flaeche), hm(j.von), hm(j.bis), pmin(j), dez(mins(j)), j.notiz, j.abgerechnet ? dDate(j.abgerechnet) : ''])];
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(c).join(';')).join('\r\n')], { type: 'text/csv' })); a.download = name.replace(/[^\wäöüÄÖÜß .-]/g, '') + '.csv'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+function drucke(titel, l, nach) {
+  const kunde = tab == 'abr';
+  $('druck').innerHTML = `<p>${esc(firma())}</p><h1>${esc(titel)}</h1><table><thead><tr><th>Datum</th>${kunde ? '' : '<th>Kunde</th>'}<th>Arbeit</th><th>Maschine</th><th>Schlag</th><th class="r">ha</th><th>Zeit</th><th class="r">Pause</th><th class="r">Stunden</th></tr></thead><tbody>${l.map(j => `<tr><td>${dDate(j.datum)}</td>${kunde ? '' : `<td>${esc(kname(j))}</td>`}<td>${esc(j.arbeit)}${tab == 'std' && CHEF && !mf ? '<br>' + esc(wer(j.user_id)) : ''}</td><td>${esc(mtxt(j))}</td><td>${esc(j.schlag)}</td><td class="r">${j.flaeche != null ? nf(j.flaeche) : ''}</td><td>${hm(j.von)} bis ${hm(j.bis)}</td><td class="r">${pmin(j) || ''}</td><td class="r">${dez(mins(j))}</td></tr>`).join('')}</tbody></table>
+  <table class="s">${nach ? gruppen(l, nach).map(([n, x]) => `<tr><td>${esc(n)}</td><td class="r">${dez(sum(x))}</td></tr>`).join('') : ''}<tr><th>Summe Stunden</th><th class="r">${dez(sum(l))}</th></tr></table>`;
+  const t = document.title; document.title = titel; window.print(); document.title = t;
+}
+
+/* ---------- Start ---------- */
+let koepfe = 0;
+X.beiAenderung(() => { render(); const n = team().length; if (n != koepfe) { koepfe = n; if (X.me) ladeEinl() } }); /* someone joined: the open invitation is gone */
+render(); setInterval(tick, 1000);
+(async () => {
+  let neuPw = false; try { neuPw = await X.ausLink() } catch (x) { toast(x.message) }
+  await X.laden(); if (neuPw && X.me) pwDlg(); if (X.me) ladeEinl();
+})();
+if ('serviceWorker' in navigator && location.protocol == 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+navigator.storage?.persist?.();
+}
