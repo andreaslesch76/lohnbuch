@@ -63,7 +63,7 @@ const SEITEN = {
   <p class="err" id="s-err" role="alert"></p><div class="row go"><button class="red" id="b-start">Arbeit starten</button><button data-nach>Nachtragen</button></div></div>`,
   std: `<div class="wrap"><div class="month"><button id="m-prev" aria-label="Vorheriger Monat">‹</button><h2 id="m-name"></h2><button id="m-next" aria-label="Nächster Monat">›</button></div>
   <div class="stats" id="m-stats"></div>${CHEF ? '<label>Mitarbeiter<select id="m-ma"></select></label><div id="lohn"></div>' : ''}
-  <div class="row go"><button data-nach>Eintrag nachtragen</button><button id="b-mdruck">Drucken oder PDF</button><button id="b-mcsv">CSV für Excel</button></div><div id="list"></div></div>`,
+  <div class="row go"><button data-nach>Eintrag nachtragen</button><button id="b-mpdf">PDF erstellen</button><button id="b-mcsv">CSV für Excel</button></div><div id="list"></div></div>`,
   abr: '<div class="wrap" id="abr"></div>',
   ueb: '<div class="wrap"><h2 id="u-head"></h2><div id="uebersicht"></div></div>',
   not: `<div class="wrap"><h2>Notiz an den Chef</h2><form id="nform"><label for="n-text" class="mute">Was wird gebraucht oder ist aufgefallen?</label><textarea id="n-text" rows="3" maxlength="2000" placeholder="z. B. Messer am Schneidwerk wechseln"></textarea><p class="err" id="n-err" role="alert"></p><div class="row go"><button class="main">Notiz senden</button></div></form><div id="nlist"></div></div>`,
@@ -72,7 +72,7 @@ const SEITEN = {
   <div class="block"><div class="head"><h2>Kunden</h2><button data-neu="kunde">Neuer Kunde</button></div><div id="kl"></div></div>
   <div class="block"><div class="head"><h2>Maschinen</h2><button data-neu="maschine">Neue Maschine</button></div><div id="ml"></div></div>
   <div class="block"><div class="head"><h2>Arbeiten</h2><button data-neu="arbeit">Neue Arbeit</button></div><div id="al"></div></div>
-  <div class="block"><h2>Betrieb</h2><div class="two" style="margin-top:12px"><label class="full">Name für Ausdrucke<input id="c-firma" autocomplete="organization" placeholder="z. B. Lohnunternehmen Muster"></label><label class="full">Kunden, Maschinen und Arbeiten aus Datei einlesen<input id="i-start" type="file" accept=".json,application/json"></label></div></div>
+  <div class="block"><h2>Betrieb</h2><div class="two" style="margin-top:12px"><label class="full">Name für PDF-Dateien<input id="c-firma" autocomplete="organization" placeholder="z. B. Lohnunternehmen Muster"></label><label class="full">Kunden, Maschinen und Arbeiten aus Datei einlesen<input id="i-start" type="file" accept=".json,application/json"></label></div></div>
   <div class="block"><h2>Titelbild</h2><p class="mute" style="margin:8px 0 12px">Ein Foto anstelle des gezeichneten Mähdreschers. Es erscheint auch bei allen Mitarbeitern.</p><label>Foto auswählen<input id="i-bild" type="file" accept="image/*"></label><div class="row" style="margin-top:12px"><button id="b-bildweg">Zeichnung wieder anzeigen</button></div></div>
   <div class="block" data-konto></div></div>`
 };
@@ -80,7 +80,7 @@ $('root').innerHTML = `<header class="top"><h1>${CHEF ? 'Lohnbuch Chef' : 'Lohnb
 <main id="login" hidden><div class="wrap schmal"></div></main>
 <div id="app" hidden>${TABS.map(([t]) => `<section id="t-${t}" hidden>${SEITEN[t]}</section>`).join('')}
 <nav aria-label="Bereiche"><div style="--n:${TABS.length}">${TABS.map(([t, n]) => `<button data-t="${t}"><svg viewBox="0 0 24 24">${IC[t]}</svg>${n}</button>`).join('')}</div></nav></div>
-<datalist id="dl-kunden"></datalist><dialog id="dlg"><form id="form" novalidate></form></dialog><div id="toast" role="status" hidden></div><div id="druck"></div>`;
+<datalist id="dl-kunden"></datalist><dialog id="dlg"><form id="form" novalidate></form></dialog><div id="toast" role="status" hidden></div>`;
 { let e = ''; for (let x = 572; x < 800; x += 11) { const h = 108 + (x * 7 % 13); e += `M${x} 176V${h}M${x} ${h + 12}l-4 -7M${x} ${h + 12}l4 -7M${x} ${h + 20}l-4 -6M${x} ${h + 20}l4 -6` } $('ears').innerHTML = `<path d="${e}"/>` }
 const KONTO = `<h2>Mein Konto</h2><p class="mute" data-wer style="margin:6px 0 14px"></p><div class="row"><button data-sync>Jetzt übertragen</button><button data-pw>Passwort ändern</button><button class="del" data-ab>Abmelden</button></div>`;
 for (const el of document.querySelectorAll('[data-konto]')) el.innerHTML = KONTO;
@@ -147,7 +147,7 @@ function std() {
     if (document.activeElement != $('m-ma')) { put($('m-ma'), '<option value="">Alle</option>' + team().map(m => `<option value="${esc(m.user_id)}">${esc(m.name)}</option>`).join('')); $('m-ma').value = mf }
     put($('lohn'), !mf && l.length ? '<h3 style="margin-top:20px">Für den Lohn</h3>' + gruppen(l, j => j.user_id).map(([u, x]) => `<button class="item" data-mf="${esc(u)}"><b>${esc(wer(u))}</b><b class="r">${md(sum(x))} h</b><span class="mute">${tage(x)} ${tage(x) > 1 ? 'Arbeitstage' : 'Arbeitstag'}</span><span class="r mute">${dez(sum(x))} Stunden</span></button>`).join('') : '');
   }
-  $('b-mdruck').hidden = $('b-mcsv').hidden = !l.length;
+  $('b-mpdf').hidden = $('b-mcsv').hidden = !l.length;
   put($('list'), l.length && breit() ? tabelle(l, { person: !mf }) : gruppen(l, j => j.datum).map(([d, x]) => { const [y, m, t] = d.split('-'); return `<p class="day">${new Date(+y, m - 1, +t).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}, ${md(sum(x))} h</p>` + x.map(j => item(j)).join('') }).join('') || '<div class="empty"><h3>Keine Einträge in diesem Monat</h3><p>Starte eine Arbeit unter Erfassen oder trage sie hier nach.</p></div>');
 }
 const openL = k => done().filter(j => !j.abgerechnet && kkey(j) == k).reverse();
@@ -161,7 +161,7 @@ function abr() {
   const l = openL(wen), k = X.S.stamm[l.find(j => j.kundeId)?.kundeId]?.data || {}, s = sum(l);
   put($('abr'), `<button data-back>‹ Alle Kunden</button><h2 style="margin-top:18px">${esc(kname(l[0]))}</h2><p class="mute" style="margin-bottom:14px">${esc([k.ort, k.tel].filter(Boolean).join(', '))}</p>` + (breit() ? tabelle(l, { kunde: false }) : l.map(j => item(j, false)).join('')) +
     `<div class="sum">${gruppen(l, j => j.arbeit).map(([n, x]) => `<span>${esc(n)}</span><span>${md(sum(x))} h</span>`).join('')}<b class="big">Summe</b><b class="big">${md(s)} h</b><span>Für die Rechnung</span><b>${dez(s)} Stunden</b></div>
-    <div class="row go"><button class="main" data-mark>Als abgerechnet markieren</button><button data-druck>Drucken oder PDF</button><button data-copy>Kopieren</button><button data-csv>CSV für Excel</button></div>`);
+    <div class="row go"><button class="main" data-mark>Als abgerechnet markieren</button><button data-pdf>PDF erstellen</button><button data-copy>Kopieren</button><button data-csv>CSV für Excel</button></div>`);
 }
 const notizen = () => Object.values(X.S.notizen).filter(n => !n.deleted).sort((a, b) => b.ts - a.ts);
 function ueb() {
@@ -360,7 +360,7 @@ $('ctl').onclick = e => {
 const step = n => { mon = day(new Date(+mon.slice(0, 4), +mon.slice(5) - 1 + n, 1)).slice(0, 7); render() };
 $('m-prev').onclick = () => step(-1); $('m-next').onclick = () => step(1);
 $('b-mcsv').onclick = () => csv(monL().reverse(), 'Lohnbuch ' + mon + (mf ? ' ' + wer(mf) : ''));
-$('b-mdruck').onclick = () => drucke((CHEF ? mf ? 'Stunden ' + wer(mf) : 'Stunden aller Mitarbeiter' : 'Stunden ' + X.me.name) + ', ' + monN(), monL().reverse(), CHEF && !mf ? j => wer(j.user_id) : null);
+$('b-mpdf').onclick = () => pdf((CHEF ? mf ? 'Stunden ' + wer(mf) : 'Stunden aller Mitarbeiter' : 'Stunden ' + X.me.name) + ', ' + monN(), monL().reverse(), CHEF && !mf ? j => wer(j.user_id) : null);
 if (CHEF) {
   $('m-ma').onchange = e => { mf = e.target.value; e.target.blur(); render() };
   $('b-ein').onclick = () => X.DEMO ? toast('Einladen geht erst mit Supabase') : open({ kind: 'ein' }, `<h2>Mitarbeiter einladen</h2><div class="two">${f('e-name', 'Vor- und Nachname', '', 'full')}</div>` + foot(false, '', 'Code erstellen'));
@@ -388,7 +388,7 @@ document.addEventListener('click', async e => {
   if (d.erl) { X.setze('notizen', d.erl, { erledigt: true }); toast('Erledigt', () => X.setze('notizen', d.erl, { erledigt: false })) } if (d.ndel) { X.setze('notizen', d.ndel, { deleted: true }); toast('Gelöscht', () => X.setze('notizen', d.ndel, { deleted: false })) }
   if (d.code) openCode(d.code, einl.find(x => x.code == d.code)?.name || '');
   if (d.ma) { const m = X.S.mitglieder[d.ma]; open({ kind: X.DEMO ? 'fest' : 'ma', id: d.ma }, `<h2>${esc(m.name)}</h2><div class="two">${f('p-name', 'Name', m.name, 'full')}${d.ma == X.id ? '' : `<label class="chk full"><input type="checkbox" id="p-aktiv"${m.aktiv ? ' checked' : ''}>Darf die App benutzen</label><p class="mute small full">Ohne Häkchen ist der Zugang gesperrt. Die erfassten Stunden bleiben erhalten.</p>`}</div>` + foot(false, '', X.DEMO ? '' : 'Speichern')) }
-  if ('druck' in d) drucke('Lohnarbeiten für ' + kname(openL(wen)[0]), openL(wen), j => j.arbeit);
+  if ('pdf' in d) pdf('Lohnarbeiten für ' + kname(openL(wen)[0]), openL(wen), j => j.arbeit);
   if ('copy' in d) copy(text(openL(wen))); if ('csv' in d) csv(openL(wen), 'Lohnarbeit ' + kname(openL(wen)[0]));
   if ('mark' in d) { const l = openL(wen).map(j => j.id), set = v => l.forEach(id => X.setze('einsaetze', id, { abgerechnet: v })); set(day()); toast(l.length + (l.length > 1 ? ' Einträge' : ' Eintrag') + ' abgerechnet', () => set(null)) }
   if ('sync' in d) { await X.abgleich(); toast(syncText()) }
@@ -403,16 +403,62 @@ const pwDlg = () => open({ kind: 'pw' }, `<h2>Neues Passwort</h2><div class="two
 const pmin = j => Math.round((j.pauseMs || 0) / 6e4);
 function text(l) { return ['Lohnarbeiten für ' + kname(l[0]), '', ...l.map(j => `${dDate(j.datum)}  ${[j.arbeit, mtxt(j), j.schlag, j.flaeche != null ? nf(j.flaeche) + ' ha' : ''].filter(Boolean).join(', ')}: ${hm(j.von)} bis ${hm(j.bis)} Uhr${pmin(j) ? ', Pause ' + pmin(j) + ' min' : ''} = ${md(mins(j))} h`), '', ...gruppen(l, j => j.arbeit).map(([n, x]) => n + ': ' + dez(sum(x)) + ' Stunden'), 'Summe: ' + dez(sum(l)) + ' Stunden'].join('\n') }
 async function copy(s) { let ok = false; try { await navigator.clipboard.writeText(s); ok = true } catch { const a = document.createElement('textarea'); a.value = s; ($('dlg').open ? $('dlg') : document.body).append(a); a.select(); try { ok = document.execCommand('copy') } catch {} a.remove() } toast(ok ? 'Kopiert' : 'Kopieren wurde vom Browser abgelehnt') }
+function lade(inhalt, type, name, art) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([inhalt], { type })); a.download = name.replace(/[^\p{L}\d_ .-]/gu, '').replace(/ +/g, ' ') + '.' + art; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000) }
 function csv(l, name) {
   const c = v => { v = String(v ?? ''); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"' };
   const rows = [['Datum', 'Mitarbeiter', 'Kunde', 'Arbeit', 'Fahrzeug', 'Gerät', 'Schlag', 'Fläche ha', 'Von', 'Bis', 'Pause min', 'Stunden', 'Notiz', 'Abgerechnet am'], ...l.map(j => [dDate(j.datum), wer(j.user_id), kname(j), j.arbeit, sname(j.fzId, j.fahrzeug), sname(j.geId, j.geraet), j.schlag, show(j.flaeche), hm(j.von), hm(j.bis), pmin(j), dez(mins(j)), j.notiz, j.abgerechnet ? dDate(j.abgerechnet) : ''])];
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(c).join(';')).join('\r\n')], { type: 'text/csv' })); a.download = name.replace(/[^\wäöüÄÖÜß .-]/g, '') + '.csv'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  lade('\ufeff' + rows.map(r => r.map(c).join(';')).join('\r\n'), 'text/csv', name, 'csv');
 }
-function drucke(titel, l, nach) {
-  const kunde = tab == 'abr';
-  $('druck').innerHTML = `<p>${esc(firma())}</p><h1>${esc(titel)}</h1><table><thead><tr><th>Datum</th>${kunde ? '' : '<th>Kunde</th>'}<th>Arbeit</th><th>Maschine</th><th>Schlag</th><th class="r">ha</th><th>Zeit</th><th class="r">Pause</th><th class="r">Stunden</th></tr></thead><tbody>${l.map(j => `<tr><td>${dDate(j.datum)}</td>${kunde ? '' : `<td>${esc(kname(j))}</td>`}<td>${esc(j.arbeit)}${tab == 'std' && CHEF && !mf ? '<br>' + esc(wer(j.user_id)) : ''}</td><td>${esc(mtxt(j))}</td><td>${esc(j.schlag)}</td><td class="r">${j.flaeche != null ? nf(j.flaeche) : ''}</td><td>${hm(j.von)} bis ${hm(j.bis)}</td><td class="r">${pmin(j) || ''}</td><td class="r">${dez(mins(j))}</td></tr>`).join('')}</tbody></table>
-  <table class="s">${nach ? gruppen(l, nach).map(([n, x]) => `<tr><td>${esc(n)}</td><td class="r">${dez(sum(x))}</td></tr>`).join('') : ''}<tr><th>Summe Stunden</th><th class="r">${dez(sum(l))}</th></tr></table>`;
-  const t = document.title; document.title = titel; window.print(); document.title = t;
+/* Writes the PDF itself, no library and no print dialog. Helvetica is built into every PDF reader, W holds its widths for the characters 32 to 126 */
+const W = [[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584],
+  [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584]];
+const WIN = { '€': 128, '‚': 130, '„': 132, '…': 133, '‘': 145, '’': 146, '“': 147, '”': 148, '•': 149, '–': 150, '—': 151 };
+/* letters outside the PDF character set lose their accent, anything else becomes a question mark */
+const lat = s => [...String(s ?? '').normalize('NFC').replace(/\s/g, ' ')].map(c => WIN[c] || (c >= ' ' && c <= '~') || (c >= '\xa0' && c <= '\xff') ? c : ({ ł: 'l', Ł: 'L', đ: 'd', ı: 'i' })[c] || c.normalize('NFD').replace(/[^ -~]/g, '') || '?').join('');
+const breite = (s, g, f = 0) => [...s].reduce((a, c) => a + (W[f][c.normalize('NFD').charCodeAt(0) - 32] || (c == 'ß' ? 611 : 556)), 0) * g / 1000;
+function umbruch(s, b, g, f) {
+  const out = []; let z = '';
+  for (let w of lat(s).split(' ').filter(Boolean)) {
+    if (z && breite(z + ' ' + w, g, f) <= b) { z += ' ' + w; continue }
+    if (z) out.push(z);
+    while (breite(w, g, f) > b && w.length > 1) { let n = w.length - 1; while (n > 1 && breite(w.slice(0, n), g, f) > b) n--; out.push(w.slice(0, n)); w = w.slice(n) }
+    z = w;
+  }
+  return z || !out.length ? [...out, z] : out;
+}
+function pdf(titel, l, nach) {
+  const kunde = tab == 'abr', PW = kunde ? 595 : 842, PH = kunde ? 842 : 595, R = 40, B = PW - 2 * R, G = 9, seiten = [];
+  let s, y;
+  const txt = (t, x, yy, g = G, f = 0, rechts = false) => { t = lat(t); s.push(`BT /F${f + 1} ${g} Tf ${(rechts ? x - breite(t, g, f) : x).toFixed(2)} ${yy.toFixed(2)} Td <${[...t].map(c => (WIN[c] || c.charCodeAt(0)).toString(16).padStart(2, '0')).join('')}> Tj ET`) };
+  const strich = (x1, x2, yy, w = .5, grau = .65) => s.push(`${w} w ${grau} G ${x1.toFixed(2)} ${yy.toFixed(2)} m ${x2.toFixed(2)} ${yy.toFixed(2)} l S`);
+  const sp = [['Datum', 54, j => dDate(j.datum)], ...(kunde ? [] : [['Kunde', 0, kname], ...(CHEF && !mf ? [['Mitarbeiter', 0, j => wer(j.user_id)]] : [])]), ['Arbeit', 0, j => j.arbeit], ['Maschine', 0, mtxt], ['Schlag', 0, j => j.schlag], ['ha', 46, j => j.flaeche != null ? nf(j.flaeche) : '', 1], ['Zeit', 72, j => hm(j.von) + ' bis ' + hm(j.bis)], ['Pause', 40, j => pmin(j) ? pmin(j) + ' min' : '', 1], ['Stunden', 46, j => dez(mins(j)), 1]];
+  const frei = (B - sp.reduce((a, c) => a + c[1], 0)) / sp.filter(c => !c[1]).length; let x = R;
+  for (const c of sp) { c[1] ||= frei; c.x = x; x += c[1] } /* right-aligned columns end 10 before the next one starts */
+  const zelle = (c, t, yy, f) => c[3] ? txt(t, c == sp.at(-1) ? c.x + c[1] : c.x + c[1] - 10, yy, G, f, true) : txt(t, c.x, yy, G, f);
+  const kopf = () => { for (const c of sp) zelle(c, c[0], y, 1); strich(R, PW - R, y - 5, 1, .2); y -= 18 };
+  const neu = () => { seiten.push(s = []); y = PH - R - 10 };
+  neu();
+  if (firma()) { txt(firma(), R, y, 11); y -= 24 }
+  for (const z of umbruch(titel, B, 17, 1)) { txt(z, R, y, 17, 1); y -= 21 }
+  y -= 9; kopf();
+  for (const j of l) {
+    const z = sp.map(c => umbruch(c[2](j), c[1] - (c == sp.at(-1) ? 0 : 8), G, 0)), h = Math.max(...z.map(a => a.length)) * 11;
+    if (y - h < R + 14) { neu(); kopf() }
+    z.forEach((a, i) => a.forEach((t, n) => zelle(sp[i], t, y - n * 11, 0)));
+    y -= h; strich(R, PW - R, y + 4); y -= 9;
+  }
+  const su = nach ? gruppen(l, nach).map(([n, x]) => [n, dez(sum(x))]) : [], li = PW - R - 250;
+  y -= 10;
+  for (const [n, h] of su) { const a = umbruch(n, 180, 11, 0); if (y - a.length * 14 < R + 34) neu(); txt(h, PW - R, y, 11, 0, true); for (const t of a) { txt(t, li, y, 11); y -= 14 } y -= 2 }
+  if (y < R + 34) neu();
+  strich(li, PW - R, y + 6, 1.2, 0); y -= 8; txt('Summe Stunden', li, y, 12, 1); txt(dez(sum(l)), PW - R, y, 12, 1, true);
+  seiten.forEach((q, i) => { s = q; txt(`Seite ${i + 1} von ${seiten.length}`, PW - R, 24, 8, 0, true) });
+  const o = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Count ${seiten.length} /Kids [${seiten.map((_, i) => 5 + 2 * i + ' 0 R').join(' ')}] >>`, ...['Helvetica', 'Helvetica-Bold'].map(n => `<< /Type /Font /Subtype /Type1 /BaseFont /${n} /Encoding /WinAnsiEncoding >>`)];
+  seiten.forEach((q, i) => { const t = q.join('\n'); o.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + 2 * i} 0 R >>`, `<< /Length ${t.length} >>\nstream\n${t}\nendstream`) });
+  /* everything is plain ASCII, so string length equals bytes */
+  let d = '%PDF-1.4\n'; const pos = o.map((t, i) => { const p = d.length; d += `${i + 1} 0 obj\n${t}\nendobj\n`; return p }), xr = d.length;
+  d += `xref\n0 ${o.length + 1}\n0000000000 65535 f \n${pos.map(p => String(p).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${o.length + 1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF\n`;
+  lade(d, 'application/pdf', titel, 'pdf'); toast('PDF wird heruntergeladen');
 }
 
 /* ---------- Start ---------- */
