@@ -59,6 +59,15 @@ create table if not exists public.notizen (
   ts         bigint not null,
   updated_at timestamptz not null default now()
 );
+create table if not exists public.auftraege (      -- Tagesplanung, nur der Chef schreibt
+  id         text primary key,
+  user_id    uuid not null references public.mitglieder(user_id),
+  data       jsonb not null,
+  deleted    boolean not null default false,
+  ts         bigint not null,
+  updated_at timestamptz not null default now()
+);
+create index if not exists auftraege_user on public.auftraege (user_id, updated_at);
 create index if not exists einsaetze_upd on public.einsaetze (updated_at);
 create index if not exists einsaetze_user on public.einsaetze (user_id, updated_at);
 create index if not exists notizen_user on public.notizen (user_id, updated_at);
@@ -94,6 +103,8 @@ drop trigger if exists wache on public.stamm;
 create trigger wache before insert or update on public.stamm for each row execute function private.wache();
 drop trigger if exists wache on public.notizen;
 create trigger wache before insert or update on public.notizen for each row execute function private.wache();
+drop trigger if exists wache on public.auftraege;
+create trigger wache before insert or update on public.auftraege for each row execute function private.wache();
 drop trigger if exists wache on public.einsaetze;
 create trigger wache before insert or update on public.einsaetze for each row execute function private.wache_einsatz();
 
@@ -103,12 +114,13 @@ alter table public.einladungen enable row level security;
 alter table public.stamm       enable row level security;
 alter table public.einsaetze   enable row level security;
 alter table public.notizen     enable row level security;
+alter table public.auftraege   enable row level security;
 
-revoke all on public.mitglieder, public.einladungen, public.stamm, public.einsaetze, public.notizen from anon, authenticated;
+revoke all on public.mitglieder, public.einladungen, public.stamm, public.einsaetze, public.notizen, public.auftraege from anon, authenticated;
 grant select on public.mitglieder, public.einladungen to authenticated;
 grant update (name, aktiv) on public.mitglieder to authenticated;
 grant delete on public.einladungen to authenticated;
-grant select, insert, update on public.stamm, public.einsaetze, public.notizen to authenticated;
+grant select, insert, update on public.stamm, public.einsaetze, public.notizen, public.auftraege to authenticated;
 
 drop policy if exists lesen on public.mitglieder;
 create policy lesen on public.mitglieder for select to authenticated
@@ -152,6 +164,15 @@ drop policy if exists aendern on public.notizen;
 create policy aendern on public.notizen for update to authenticated
   using ((select private.rolle()) = 'chef' or ((select private.rolle()) = 'ma' and user_id = auth.uid()))
   with check ((select private.rolle()) = 'chef' or ((select private.rolle()) = 'ma' and user_id = auth.uid()));
+
+drop policy if exists lesen on public.auftraege;
+create policy lesen on public.auftraege for select to authenticated
+  using ((select private.rolle()) = 'chef' or ((select private.rolle()) = 'ma' and user_id = auth.uid()));
+drop policy if exists anlegen on public.auftraege;
+create policy anlegen on public.auftraege for insert to authenticated with check ((select private.rolle()) = 'chef');
+drop policy if exists aendern on public.auftraege;
+create policy aendern on public.auftraege for update to authenticated
+  using ((select private.rolle()) = 'chef') with check ((select private.rolle()) = 'chef');
 
 -- ---------- Einladungen ----------
 create or replace function public.einladung_anlegen(p_name text) returns text
