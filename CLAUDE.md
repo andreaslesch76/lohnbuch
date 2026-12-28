@@ -14,6 +14,7 @@ Stundenerfassung für Lohnarbeit in der Landwirtschaft. Zwei Apps auf gemeinsame
 - `daten.js`: Anmeldung, Speicher auf dem Gerät (IndexedDB), Abgleich mit Supabase über REST. Offline zuerst: jede Änderung über `Daten.setze(tabelle, id, felder)`, neuere `ts` gewinnt, gelöscht wird mit `deleted`.
 - `app.js`: gesamte Oberfläche. Alle Ausgaben über `esc()` absichern.
 - `einrichtung/1-datenbank.sql`: Tabellen `mitglieder`, `einladungen`, `stamm` (kunde, maschine, arbeit, firma), `einsaetze`, `notizen` mit Zugriffsregeln. Mitarbeiter sehen nur Eigenes, Abgerechnetes ist für sie gesperrt. Die Datei ist wiederholbar.
+- Beide Apps müssen sich nebeneinander auf einem Handy installieren lassen. Darum hat jedes Manifest als `scope` nur seine eigene Seite, und der Ordner leitet auf `index.html` weiter.
 - Titelbild: `stamm` mit der id `titel` (art `firma`), nur für angemeldete Mitglieder sichtbar.
 
 ## Testen
