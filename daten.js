@@ -4,7 +4,7 @@ window.Daten = (() => {
   const APP = document.body.dataset.app, C = window.LOHNBUCH || {};
   const url = (C.url || '').replace(/\/+$/, ''), key = C.key || '', DEMO = !(url && key);
   const SK = 'lohnbuch-sitzung-' + APP, DK = 'lohnbuch-testbetrieb';
-  const leer = () => ({ S: { einsaetze: {}, stamm: {}, notizen: {}, mitglieder: {} }, dirty: {}, mark: {}, me: null });
+  const leer = () => ({ S: { einsaetze: {}, stamm: {}, notizen: {}, auftraege: {}, mitglieder: {} }, dirty: {}, mark: {}, me: null });
   let D = leer(), sitzung = null, zustand = 'start', abgelehnt = 0, busy = false, nochmal = false, timer, melden = () => {};
   try { sitzung = JSON.parse(localStorage.getItem(SK) || 'null') } catch {}
   const fehler = (m, x) => Object.assign(new Error(m), x);
@@ -61,7 +61,7 @@ window.Daten = (() => {
   const rpc = (name, body) => rest('rpc/' + name, { method: 'POST', body: JSON.stringify(body) });
 
   /* ---------- Abgleich ---------- */
-  const COLS = { stamm: ['id', 'art', 'data', 'deleted', 'ts'], einsaetze: ['id', 'user_id', 'data', 'abgerechnet', 'deleted', 'ts'], notizen: ['id', 'user_id', 'text', 'erledigt', 'deleted', 'ts'] };
+  const COLS = { stamm: ['id', 'art', 'data', 'deleted', 'ts'], einsaetze: ['id', 'user_id', 'data', 'abgerechnet', 'deleted', 'ts'], notizen: ['id', 'user_id', 'text', 'erledigt', 'deleted', 'ts'], auftraege: ['id', 'user_id', 'data', 'deleted', 'ts'] };
   async function sende(t, ids) {
     const rows = ids.map(id => Object.fromEntries(COLS[t].map(c => [c, D.S[t][id][c] ?? (c == 'deleted' || c == 'erledigt' ? false : null)])));
     let da;
@@ -133,6 +133,7 @@ window.Daten = (() => {
     if (!sitzung) { zustand = 'anmelden'; return melden() }
     D = leer();
     try { D = { ...D, ...(await kv('readonly', s => s.get(platz(sitzung.id)))) } } catch {}
+    for (const t in COLS) D.S[t] ||= {}; /* stored by an older version */
     if (D.me) melden();
     await abgleich();
   }

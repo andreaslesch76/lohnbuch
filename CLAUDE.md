@@ -13,9 +13,11 @@ Stundenerfassung für Lohnarbeit in der Landwirtschaft. Zwei Apps auf gemeinsame
 - `index.html` (Mitarbeiter, `data-app="ma"`) und `chef.html` (Chef, `data-app="chef"`) laden `config.js`, `daten.js`, `app.js`, `app.css`.
 - `daten.js`: Anmeldung, Speicher auf dem Gerät (IndexedDB), Abgleich mit Supabase über REST. Offline zuerst: jede Änderung über `Daten.setze(tabelle, id, felder)`, neuere `ts` gewinnt, gelöscht wird mit `deleted`.
 - `app.js`: gesamte Oberfläche. Alle Ausgaben über `esc()` absichern.
-- `einrichtung/1-datenbank.sql`: Tabellen `mitglieder`, `einladungen`, `stamm` (kunde, maschine, arbeit, firma), `einsaetze`, `notizen` mit Zugriffsregeln. Mitarbeiter sehen nur Eigenes, Abgerechnetes ist für sie gesperrt. Die Datei ist wiederholbar.
+- `einrichtung/1-datenbank.sql`: Tabellen `mitglieder`, `einladungen`, `stamm` (kunde, maschine, arbeit, firma), `einsaetze`, `notizen`, `auftraege` mit Zugriffsregeln. Mitarbeiter sehen nur Eigenes, Abgerechnetes ist für sie gesperrt. Die Datei ist wiederholbar.
 - Beide Apps müssen sich nebeneinander auf einem Handy installieren lassen. Darum hat jedes Manifest als `scope` nur seine eigene Seite, und der Ordner leitet auf `index.html` weiter.
 - PC-Ansicht: nur Chef-App ab 1080 px Breite (letzter Block in `app.css`, `tabelle()` in `app.js`). Das Handy darf sich dadurch nicht ändern.
+- Planung: `auftraege` schreibt nur der Chef. Ein Auftrag gilt als gestartet, sobald ein Einsatz seine id als `auftragId` trägt. Trägt der letzte Einsatz `weiter`, bleibt er offen. Der Fahrer darf jede Reihenfolge wählen. Fahrzeit ist ein eigener Einsatz mit `fahrtZu`. Die Pause zwischen zwei Arbeiten steht nur auf dem Gerät.
+- Maschine ohne Fahrer: `extra` am Einsatz und am Auftrag (Kunde fährt selbst). Eigene Stunden für die Abrechnung, nie in Stundensummen und Lohn einrechnen.
 - Titelbild: `stamm` mit der id `titel` (art `firma`), nur für angemeldete Mitglieder sichtbar.
 
 ## Testen

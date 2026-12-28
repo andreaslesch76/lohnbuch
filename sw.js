@@ -1,5 +1,5 @@
 /* Mit Netz immer die neueste Fassung, ohne Netz die gespeicherte. */
-const NAME = 'lohnbuch-v6', FILES = ['index.html', 'chef.html', 'app.css', 'config.js', 'daten.js', 'app.js', 'manifest.webmanifest', 'chef.webmanifest', 'icon-192.png', 'icon-512.png'];
+const NAME = 'lohnbuch-v7', FILES = ['index.html', 'chef.html', 'app.css', 'config.js', 'daten.js', 'app.js', 'manifest.webmanifest', 'chef.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('lohnbuch-') && n != NAME).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
