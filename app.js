@@ -180,8 +180,20 @@ function betr() {
 }
 async function ladeEinl() { if (!CHEF || X.DEMO) return; try { einl = await X.rest('einladungen?select=code,name&benutzt_am=is.null&gueltig_bis=gt.' + encodeURIComponent(new Date().toISOString())); render() } catch {} }
 
+/* ---------- Auge am Passwortfeld ---------- */
+const AUGE = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="zu" d="M4 4l16 16"/></svg>';
+function augen(wo) {
+  wo.querySelectorAll('input[type=password]').forEach(i => {
+    const s = document.createElement('span'), b = document.createElement('button');
+    s.className = 'pw'; b.type = 'button'; b.className = 'auge'; b.innerHTML = AUGE; b.setAttribute('aria-label', 'Passwort anzeigen'); b.setAttribute('aria-pressed', 'false');
+    i.setAttribute('autocapitalize', 'none'); i.setAttribute('spellcheck', 'false');
+    i.replaceWith(s); s.append(i, b);
+    b.onclick = e => { e.preventDefault(); const an = i.type == 'password'; i.type = an ? 'text' : 'password'; b.setAttribute('aria-pressed', an) };
+  });
+}
+
 /* ---------- Anmelden ---------- */
-const CODE = new URLSearchParams(location.hash.slice(1)).get('einladung') || '';
+let CODE = new URLSearchParams(location.hash.slice(1)).get('einladung') || '';
 let regArt = !!CODE;
 function login() {
   const z = X.zustand, art = z == 'start' ? 'warten' : z == 'anmelden' || !X.id ? (regArt && !CHEF ? 'neu' : 'an') : !X.me ? (z == 'netz' ? 'netz' : 'code') : !X.me.aktiv ? 'zu' : 'falsch';
@@ -196,6 +208,7 @@ function login() {
     zu: `<h2>Zugang gesperrt</h2><p>Dein Zugang wurde gesperrt. Bitte wende dich an deinen Chef.</p><div class="row go">${ab}</div>`,
     falsch: `<h2>Das ist die Chef-App</h2><p>Dein Konto ist ein Mitarbeiter-Konto.</p><div class="row go"><a href="index.html">Zur Mitarbeiter-App</a>${ab}</div>`
   }[art];
+  augen($('login'));
 }
 $('login').addEventListener('submit', async e => {
   e.preventDefault(); const art = loginArt, say = t => { if ($('l-err')) $('l-err').textContent = t }, b = e.target.querySelector('.main'), v = i => $(i)?.value || '';
@@ -207,12 +220,16 @@ $('login').addEventListener('submit', async e => {
     const code = v('l-code');
     if (art == 'an') await X.anmelden(v('l-mail'), v('l-pw'));
     else {
-      if (art == 'neu') { await X.registrieren(v('l-mail'), v('l-pw')); regArt = false }
+      if (art == 'neu') { CODE = code; await X.registrieren(v('l-mail'), v('l-pw')); regArt = false }
       try { await X.rpc('einladung_einloesen', { p_code: code }) } catch (x) { await X.laden(); render(); say(x.message); return }
       history.replaceState(null, '', location.pathname); await X.laden();
     }
     ladeEinl();
-  } catch (x) { say(x.message) } finally { b.disabled = false }
+  } catch (x) {
+    /* account exists, mail not confirmed yet: go on to the sign-in form, the code stays filled in for later */
+    if (x.bestaetigen) { const m = v('l-mail'); regArt = false; login(); $('l-mail').value = m }
+    say(x.message);
+  } finally { b.disabled = false }
 });
 
 /* ---------- Dialoge ---------- */
@@ -220,7 +237,7 @@ const f = (id, l, v, x = '') => `<label ${x.includes('full') ? 'class="full"' : 
 const msel = (id, l, typ, v, alt) => { const o = stamm('maschine').filter(m => m.typ == typ); if (v && !o.some(m => m.id == v)) o.push({ id: v, name: sname(v, alt) }); return `<label>${l}<select id="${id}"><option value="">Ohne</option>${o.map(m => `<option value="${esc(m.id)}"${m.id == v ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>` };
 const vals = () => Object.fromEntries([...$('form').querySelectorAll('input,select,textarea')].map(e => [e.id, e.type == 'checkbox' ? e.checked : e.value]));
 const foot = (del, x = '', ok = 'Speichern') => `<p class="err" id="d-err" role="alert"></p><div class="foot row">${ok ? `<button class="main" type="submit">${ok}</button>` : ''}${x}<button type="button" data-close>Schließen</button>${del ? '<button type="button" class="del" data-del>Löschen</button>' : ''}</div>`;
-function open(d, h) { D = d; $('form').innerHTML = h; if (!$('dlg').open) $('dlg').showModal(); $('dlg').scrollTop = 0; calc() }
+function open(d, h) { D = d; $('form').innerHTML = h; augen($('form')); if (!$('dlg').open) $('dlg').showModal(); $('dlg').scrollTop = 0; calc() }
 function openJob(id, o = {}) {
   const j = o.j || (X.S.einsaetze[id] && job(X.S.einsaetze[id])); if (!j) return;
   if (j.abgerechnet && !CHEF) return open({ kind: 'fest' }, `<h2>${esc(j.arbeit)}</h2><p>${esc(kname(j))}, ${dDate(j.datum)}, ${md(mins(j))} h</p><p class="mute">Schon abgerechnet und deshalb nicht mehr änderbar. Stimmt etwas nicht, sprich bitte mit deinem Chef.</p>` + foot(false, '', ''));

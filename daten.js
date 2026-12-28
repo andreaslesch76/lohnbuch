@@ -35,7 +35,7 @@ window.Daten = (() => {
     const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null } catch {}
     if (!r.ok) {
       const m = j?.error_description || j?.msg || j?.message || 'Fehler ' + r.status;
-      throw fehler(DE[m] || (/at least|weak/i.test(m) ? 'Das Passwort ist zu kurz oder zu einfach.' : /rate limit/i.test(m) ? 'Zu viele Versuche. Bitte später noch einmal.' : m), { status: r.status });
+      throw fehler(DE[m] || (/at least|weak/i.test(m) ? 'Das Passwort ist zu kurz oder zu einfach.' : /only request this after/i.test(m) ? 'Gerade wurde schon eine E-Mail verschickt. Bitte sieh in dein Postfach oder warte eine Minute.' : /rate limit/i.test(m) ? 'Zu viele Versuche. Bitte später noch einmal.' : m), { status: r.status });
     }
     return j;
   }
@@ -145,7 +145,7 @@ window.Daten = (() => {
     async anmelden(email, pw) { nimm(await auth('token?grant_type=password', { email: email.trim(), password: pw })); await laden() },
     async registrieren(email, pw) {
       const j = await auth('signup', { email: email.trim(), password: pw });
-      if (!j.access_token) throw fehler('Konto angelegt. Bitte bestätige die E-Mail, die du bekommen hast, und melde dich dann an.');
+      if (!j.access_token) throw fehler('Konto angelegt. Bitte bestätige die E-Mail, die du bekommen hast, und melde dich dann hier an.', { bestaetigen: true });
       nimm(j);
     },
     async abmelden() { const id = sitzung?.id; clearTimeout(timer); vergiss(); D = leer(); zustand = 'anmelden'; if (id) await kv('readwrite', s => s.delete(platz(id))).catch(() => {}); melden() },
