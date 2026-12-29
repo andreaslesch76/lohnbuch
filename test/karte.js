@@ -70,8 +70,8 @@ window.Karte = (() => {
         i.jetzt = true;
       }
       for (const i of bilder.values()) lege(i); raeume(); zeichne(); male();
-      q('.k-q').innerHTML = eb == 'luft' ? E.quelle : E.quelle + (k.felder && b.z >= AB ? ', Felder ' + SH : ''); const kn = q('.k-eb'); if (kn) { kn.textContent = art == 'luft' ? 'Straßenkarte' : 'Luftbild' }
-      if (k.felder) holeFelder(); if (!o.fest) o.bewegt?.({ mitte: [zlat(v.y), zlng(v.x)], z: v.z });
+      q('.k-q').innerHTML = eb == 'luft' ? E.quelle : E.quelle + (k.felder && b.z >= AB ? ', Felder ' + SH : ''); const kn = q('.k-eb'); if (kn) { kn.hidden = v.z < 12.5; kn.textContent = art == 'luft' ? 'Straßenkarte' : 'Luftbild' }
+      if (k.felder) holeFelder();
     }
     function male() {
       const s = S(b.z), x0 = b.x - W / s, x1 = b.x + W / s, y0 = b.y - H / s, y1 = b.y + H / s, D = p => p.map(r => 'M' + r.map(P).join('L') + 'Z').join(''); let h = '';
@@ -112,15 +112,15 @@ window.Karte = (() => {
       el.addEventListener('keydown', e => { if (e.target != el) return; const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (d) { e.preventDefault(); v.x += d[0] * 80 / S(v.z); v.y += d[1] * 80 / S(v.z); bewegt() } if (e.key == '+') zoom(1); if (e.key == '-') zoom(-1) });
       el.querySelectorAll('[data-z]').forEach(x => x.onclick = () => zoom(+x.dataset.z)); q('.k-eb').onclick = () => { art = art == 'luft' ? 'karte' : 'luft'; baue() };
     }
-    const messen = () => { if (W == el.clientWidth && H == el.clientHeight) return; W = el.clientWidth; H = el.clientHeight; if (!W || !H) return; if (passend) { const p = passend; passend = null; k.zeige(p) } else baue() };
+    const messen = () => { if (W == el.clientWidth && H == el.clientHeight) return; W = el.clientWidth; H = el.clientHeight; if (!W || !H) return; if (passend) { const p = passend; passend = null; k.zeige(...p) } else baue() };
     const ro = new ResizeObserver(messen); ro.observe(el);
     Object.assign(k, {
       male, baue, nah: () => v.z >= AB,
       hin([bb, l], z = 15.3) { passend = null; v = { x: wx(l), y: wy(bb), z }; if (W) baue() },
       /* fit all points into view, waits until the map has a size */
-      zeige(pkt) {
-        if (!pkt.length) return; if (!W) { passend = pkt; return } const x = pkt.map(c => wx(c[1])), y = pkt.map(c => wy(c[0])), x0 = Math.min(...x), x1 = Math.max(...x), y0 = Math.min(...y), y1 = Math.max(...y);
-        v = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: Math.min(16.5, Math.log2(Math.min(W / 256 / Math.max(x1 - x0, 1e-9), H / 256 / Math.max(y1 - y0, 1e-9))) - .4) }; baue();
+      zeige(pkt, rand = .4) {
+        if (!pkt.length) return; if (!W) { passend = [pkt, rand]; return } const x = pkt.map(c => wx(c[1])), y = pkt.map(c => wy(c[0])), x0 = Math.min(...x), x1 = Math.max(...x), y0 = Math.min(...y), y1 = Math.max(...y);
+        v = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: Math.min(16.5, Math.log2(Math.min(W / 256 / Math.max(x1 - x0, 1e-9), H / 256 / Math.max(y1 - y0, 1e-9))) - rand) }; baue();
       },
       feldBei: c => [...felder.values()].find(f => drin(f.p, c)),
       weg() { weg = true; clearTimeout(t); ro.disconnect(); el.innerHTML = '' }

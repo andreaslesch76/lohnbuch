@@ -1,8 +1,10 @@
 /* Was gerade geprüft werden soll. Bei jeder neuen Testfassung anpassen: Fassung hochzählen, Punkte austauschen. */
 window.PRUEFEN = {
-  fassung: 'Test 6',
-  text: 'Neu: Schläge mit Luftbild, Feldgrenzen und Hektar.',
+  fassung: 'Test 7',
+  text: 'Neu: Schläge mit Luftbild, Feldgrenzen und Hektar. Die Karte öffnet sich rund um Witzwort.',
   punkte: [
+    { id: 't7-reiter', titel: 'Aktualisieren', wie: 'Einen anderen Reiter öffnen, zum Beispiel Planung, und die Seite aktualisieren. Der Reiter bleibt offen. Nach einem ganz neuen Start beginnt die App wieder vorn.' },
+    { id: 't7-start', titel: 'Startausschnitt', wie: 'Chef-App: Betrieb, „Neuer Schlag“, „Feld auf der Karte wählen“. Die Karte zeigt etwa 15 km rund um Witzwort. Passt der Ausschnitt?' },
     { id: 't6-antippen', titel: 'Schlag anlegen', wie: 'Chef-App: Betrieb, Schläge, „Neuer Schlag“. Name und Kunde eintragen, dann „Feld auf der Karte wählen“, Ort suchen und das Feld antippen.' },
     { id: 't6-zeichnen', titel: 'Selbst zeichnen und Zufahrt', wie: 'In der Karte auf „Selbst zeichnen“ tippen und die Ecken setzen. Danach „Zufahrt setzen“ probieren.' },
     { id: 't6-waehlen', titel: 'Schlag auswählen', wie: 'Unter Erfassen den Kunden „Hof Musterfeld“ wählen, dann auf Schlag tippen. Die Hektar tragen sich von selbst ein. In der Planung geht es genauso.' },

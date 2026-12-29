@@ -126,7 +126,9 @@ const KONTO = `<h2>Mein Konto</h2><p class="mute" data-wer style="margin:6px 0 1
 for (const el of document.querySelectorAll('[data-konto]')) el.innerHTML = KONTO;
 
 /* ---------- Anzeige ---------- */
-let tab = TABS[0][0], sel = '', fz = '', ge = '', mon = day().slice(0, 7), mf = '', wen = null, D = null, einl = [], loginArt = '', pday = day(), pwer = '', losUm = 0;
+/* a reload stays on the open tab, a fresh start begins at the first one */
+const KT = 'lohnbuch-reiter-' + (CHEF ? 'chef' : 'ma'); let tab = TABS[0][0]; try { const t = sessionStorage.getItem(KT); if (TABS.some(x => x[0] == t)) tab = t } catch {}
+let sel = '', fz = '', ge = '', mon = day().slice(0, 7), mf = '', wen = null, D = null, einl = [], loginArt = '', pday = day(), pwer = '', losUm = 0;
 function pick(id) { sel = id; const w = stamm('arbeit').find(w => w.id == id), l = done().find(j => j.user_id == X.id && j.arbeitId == id) || w || {}; fz = live(l.fzId, 'maschine'); ge = live(l.geId, 'maschine') }
 function tick() {
   if (!X.me) return; const j = active();
@@ -151,6 +153,7 @@ function render() {
   if (!drin) return login();
   loginArt = '';
   for (const [t] of TABS) $('t-' + t).hidden = t != tab;
+  try { sessionStorage.setItem(KT, tab) } catch {}
   for (const b of document.querySelectorAll('nav button')) b.dataset.t == tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   for (const e of document.querySelectorAll('[data-wer]')) e.textContent = X.me.name + ', ' + X.email;
 
@@ -348,11 +351,10 @@ $('login').addEventListener('submit', async e => {
 /* ---------- Was ist neu ----------
    Newest first. nr = number in sw.js, nur: 'chef' or 'ma' for lines of one app. Shown once after an update, later under "Was ist neu?" */
 const NEUES = [
-  { nr: 10, datum: '2026-12-29', punkte: [
+  { nr: 9, datum: '2026-12-29', punkte: [
     { t: 'Schläge mit Karte', x: 'Unter Betrieb legst du Schläge für deine Kunden an. Feld auf dem Luftbild antippen, die App übernimmt Grenze und Hektar.', nur: 'chef' },
     { t: 'Schlag wählen', x: 'Hat der Kunde Schläge, wählst du sie aus einer Liste und die Hektar stehen schon da. Ein anderer Name lässt sich weiter eintippen.' },
-    { t: 'Karte und Hinfahren', x: 'Bei geplanten und laufenden Arbeiten zeigt die App das Feld auf der Karte. „Hinfahren“ öffnet Google Maps.' }] },
-  { nr: 9, datum: '2026-12-29', punkte: [
+    { t: 'Karte und Hinfahren', x: 'Bei geplanten und laufenden Arbeiten zeigt die App das Feld auf der Karte. „Hinfahren“ öffnet Google Maps.' },
     { t: 'Was ist neu', x: 'Nach einer Änderung zeigt die App einmal dieses Fenster. Später findest du es unter ' + (CHEF ? 'Betrieb' : 'Konto') + ' bei „Was ist neu?“.' },
     { t: 'Auswahllisten', x: 'Kunde, Arbeit, Fahrzeug und Gerät wählst du unter Erfassen aus einer Liste. Mit einem Anfangsbuchstaben oder der Suche findest du schnell das Richtige.' },
     { t: 'Neuer Kunde', x: 'In der Kundenliste den Namen eintippen und auf „neu eintragen“ tippen.' },
@@ -371,10 +373,10 @@ function neuesDlg(l) {
   neuAuf = true;
   open({ kind: 'neues' }, `<h2>Was ist neu?</h2>${l.map(v => `<p class="day">${dDate(v.datum)}</p><ul class="neues">${v.punkte.filter(p => !p.nur || p.nur == (CHEF ? 'chef' : 'ma')).map(p => `<li><b>${esc(p.t)}:</b> ${esc(p.x)}</li>`).join('')}</ul>`).join('')}<div class="foot row"><button type="button" class="main" data-close>Verstanden</button></div>`);
 }
-/* waits until nobody is typing; who never saw one gets only the newest entry */
+/* waits until nobody is typing; who never saw one gets the two newest entries */
 function neuesZeigen() {
   if (neuDa || !X.me || $('app').hidden || document.hidden || document.querySelector('dialog[open]') || ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
-  neuDa = true; const g = gelesen(), l = g ? NEUES.filter(v => v.nr > g) : NEUES.slice(0, 1); if (l.length) neuesDlg(l);
+  neuDa = true; const g = gelesen(), l = g ? NEUES.filter(v => v.nr > g) : NEUES.slice(0, 2); if (l.length) neuesDlg(l);
 }
 $('dlg').addEventListener('close', () => { if (neuAuf) { neuAuf = false; try { localStorage.setItem(NK, NEUES[0].nr) } catch {} } });
 
@@ -472,9 +474,12 @@ function klein2() {
 
 /* ---------- Karte: ansehen (Fahrer) und Feld wählen (Chef) ---------- */
 let K = null, orte = null;
-const KL = 'lohnbuch-karte', ladeOrte = async () => orte ||= await fetch('orte.json').then(r => r.json()).then(o => o.o.map(a => ({ name: a[0], c: [a[1], a[2]], in: a[3] == null ? '' : o.g[a[3]], s: glatt(a[0]) }))).catch(() => null);
+/* where the map opens for a new field: 15 km around Witzwort */
+const UMKREIS = { mitte: [54.3995, 8.9845], km: 15 };
+const umkreis = () => { const [b, l] = UMKREIS.mitte, d = UMKREIS.km / 111.3, e = d / Math.cos(b * Math.PI / 180); return [[b - d, l - e], [b + d, l + e]] };
+const ladeOrte = async () => orte ||= await fetch('orte.json').then(r => r.json()).then(o => o.o.map(a => ({ name: a[0], c: [a[1], a[2]], in: a[3] == null ? '' : o.g[a[3]], s: glatt(a[0]) }))).catch(() => null);
 function karteAuf(titel, o) { K?.k.weg(); $('k-titel').textContent = titel; $('k-ort').value = ''; $('k-orte').innerHTML = ''; $('kdlg').classList.toggle('sehen', !!o.fest); $('k-such').hidden = $('k-modus').hidden = !!o.nur; const k = Karte($('k-karte'), o); $('kdlg').showModal(); return k }
-$('kdlg').addEventListener('close', () => { K?.k.weg(); K = null });
+$('kdlg').addEventListener('close', () => { if ($('kdlg').open) return; K?.k.weg(); K = null });
 $('k-schl').onclick = () => $('kdlg').close();
 function karteZeigen(id) {
   const s = X.S.stamm[id]?.data; if (!hatKarte(s)) return; const k = karteAuf(s.name, { nur: true }); K = { k };
@@ -482,17 +487,13 @@ function karteZeigen(id) {
   $('k-text').innerHTML = `<b>${esc([sname(s.kundeId), s.ha != null ? nf(s.ha) + ' ha' : ''].filter(Boolean).join(', '))}</b>${s.notiz ? `<br>${esc(s.notiz)}` : ''}`; $('k-foot').innerHTML = hinA(s);
 }
 const haG = g => Math.round(g.reduce((a, p) => a + Karte.ha(p), 0) * 100) / 100;
-async function karteWaehlen() {
+function karteWaehlen() {
   const kd = stamm('kunde').find(k => same(k.name, $('x-kunde').value)), d = D, nachbarn = kd ? stamm('schlag').filter(s => s.kundeId == kd.id && s.id != d.id && s.g?.length) : [];
   const k = karteAuf($('x-name').value.trim() || 'Feld wählen', {
-    tippen: karteTipp, stand: s => { if (K) { K.stand = s; karteText() } }, bewegt: p => { try { localStorage.setItem(KL, JSON.stringify(p)) } catch {} }
+    tippen: karteTipp, stand: s => { if (K) { K.stand = s; karteText() } }
   });
   K = { k, modus: 'feld', stand: '', sagt: '', start: JSON.stringify(D.geo.g), arten: new Map() }; k.felder = true; k.wahl = [...D.geo.g]; k.zu = D.geo.zu; k.andere = nachbarn.flatMap(s => s.g); karteText();
-  const pkt = [...k.wahl.flatMap(p => p[0]), ...(k.zu ? [k.zu] : [])]; let alt = null; try { alt = JSON.parse(localStorage.getItem(KL)) } catch {}
-  if (pkt.length) return k.zeige(pkt); if (nachbarn.length) return k.hin(Karte.mitte(nachbarn[0].g));
-  if (alt?.mitte) k.hin(alt.mitte, alt.z);
-  /* the village from the address is looked up in our own list, the address goes nowhere */
-  const o = kd?.ort && await ladeOrte(), w = o && glatt(kd.ort.split(',').at(-1).replace(/\d+/g, '')), t = w && (o.find(x => x.s == w) || o.find(x => x.s.startsWith(w))); if (t && K?.k == k && !k.wahl.length) k.hin(t.c, 14.7);
+  const pkt = [...k.wahl.flatMap(p => p[0]), ...(k.zu ? [k.zu] : [])]; pkt.length ? k.zeige(pkt) : k.zeige(umkreis(), 0);
 }
 function karteText() {
   const { k, modus, stand, sagt } = K, n = k.wahl.length;
