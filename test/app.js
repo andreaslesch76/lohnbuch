@@ -257,14 +257,19 @@ const openL = k => done().filter(j => !j.abgerechnet && kkey(j) == k).reverse();
 function abr() {
   const g = gruppen(done().filter(j => !j.abgerechnet), kkey).map(([k, l]) => ({ k, l, s: sum(l) })).sort((a, b) => b.s - a.s);
   if (wen && !g.some(x => x.k == wen)) wen = null;
-  if (!wen) {
-    const max = Math.max(1, ...g.map(x => x.s));
-    return put($('abr'), `<h2>${g.length ? md(g.reduce((a, x) => a + x.s, 0)) + ' h offen' : 'Nichts offen'}</h2><p class="mute" style="margin:6px 0 16px">${g.length ? 'Noch nicht abgerechnet. Kunde antippen für die Aufstellung.' : 'Fertige Arbeiten erscheinen hier, bis du sie abgerechnet hast.'}</p>` + g.map(x => `<button class="item" data-wen="${esc(x.k)}"><b>${esc(kname(x.l[0]))}</b><b class="r">${md(x.s)} h</b><span class="mute">${x.l.length} ${x.l.length > 1 ? 'Einträge' : 'Eintrag'}${xgr(x.l).length ? ', dazu Maschinen ohne Fahrer ' + md(xgr(x.l).reduce((a, e) => a + e[1], 0)) + ' h' : ''}</span><span></span><span class="bar" style="width:${Math.max(1, x.s / max * 100)}%"></span></button>`).join(''));
-  }
-  const l = openL(wen), k = X.S.stamm[l.find(j => j.kundeId)?.kundeId]?.data || {}, s = sum(l);
-  put($('abr'), `<button data-back>‹ Alle Kunden</button><h2 style="margin-top:18px">${esc(kname(l[0]))}</h2><p class="mute" style="margin-bottom:14px">${esc([k.ort, k.tel].filter(Boolean).join(', '))}</p>` + (breit() ? tabelle(l, { kunde: false }) : l.map(j => item(j, false)).join('')) +
-    `<div class="sum">${gruppen(l, j => j.arbeit).map(([n, x]) => `<span>${esc(n)}</span><span>${md(sum(x))} h</span>`).join('')}<b class="big">Summe</b><b class="big">${md(s)} h</b><span>Für die Rechnung</span><b>${dez(s)} Stunden</b>${xgr(l).map(([n, m]) => `<span>${esc(n)} ohne Fahrer</span><b>${dez(m)} Stunden</b>`).join('')}</div>
-    <div class="row go"><button class="main" data-mark>Als abgerechnet markieren</button><button data-pdf>PDF erstellen</button><button data-copy>Kopieren</button><button data-csv>CSV für Excel</button></div>`);
+  const kopf = g.length ? 'Noch nicht abgerechnet. Kunde antippen, dann siehst du jeden Eintrag.' : 'Fertige Arbeiten erscheinen hier, bis du sie abgerechnet hast.';
+  put($('abr'), `<h2>${g.length ? md(g.reduce((a, x) => a + x.s, 0)) + ' h offen' : 'Nichts offen'}</h2><p class="mute" style="margin:6px 0 16px">${kopf}</p>` + g.map(x => {
+    const auf = x.k == wen, z = xgr(x.l);
+    return `<section class="kunde${auf ? ' auf' : ''}"><h3><button class="klapp" data-wen="${esc(x.k)}" aria-expanded="${auf}"><span class="kn">${esc(kname(x.l[0]))}<span class="mute">${x.l.length} ${x.l.length > 1 ? 'Einträge' : 'Eintrag'}${z.length ? ', dazu Maschinen ohne Fahrer ' + md(z.reduce((a, e) => a + e[1], 0)) + ' h' : ''}</span></span><span class="ks">${md(x.s)} h</span></button></h3>${auf ? aufstellung(x) : ''}</section>`;
+  }).join(''));
+}
+/* one line per job like in the time book: date, driver, work, machine, field, times, hours */
+const posten = j => `<button class="item" data-job="${esc(j.id)}"><b>${dDate(j.datum)}, ${esc(j.arbeit)}</b><b class="r">${md(mins(j))} h</b><span class="mute">${esc([wer(j.user_id), mtxt(j), j.schlag, j.flaeche != null ? nf(j.flaeche) + ' ha' : ''].filter(Boolean).join(', '))}</span><span></span><span class="mute">${hm(j.von)} bis ${hm(j.bis)} Uhr${pmin(j) ? ', Pause ' + pmin(j) + ' min' : ''}</span>${j.extra?.length ? `<span></span><span class="mute">${esc(xtxt(j))}</span>` : ''}${j.notiz ? `<span></span><span class="mute">${esc(j.notiz)}</span>` : ''}</button>`;
+function aufstellung({ l, s }) {
+  const k = X.S.stamm[l.find(j => j.kundeId)?.kundeId]?.data || {}, ort = [k.ort, k.tel].filter(Boolean).join(', '), l2 = [...l].reverse();
+  return `<div class="posten">${ort ? `<p class="mute">${esc(ort)}</p>` : ''}${breit() ? tabelle(l2, { kunde: false }) : l2.map(posten).join('')}
+    <div class="sum">${gruppen(l2, j => j.arbeit).map(([n, x]) => `<span>${esc(n)}</span><span>${md(sum(x))} h</span>`).join('')}<b class="big">Summe</b><b class="big">${md(s)} h</b><span>Für die Rechnung</span><b>${dez(s)} Stunden</b>${xgr(l).map(([n, m]) => `<span>${esc(n)} ohne Fahrer</span><b>${dez(m)} Stunden</b>`).join('')}</div>
+    <div class="row go"><button class="main" data-mark>Als abgerechnet markieren</button><button data-pdf>PDF erstellen</button><button data-copy>Kopieren</button><button data-csv>CSV für Excel</button></div></div>`;
 }
 const notizen = () => Object.values(X.S.notizen).filter(n => !n.deleted).sort((a, b) => b.ts - a.ts);
 function ueb() {
@@ -369,6 +374,7 @@ const NEUES = [
     { t: 'Auswahllisten', x: 'Kunde, Arbeit, Fahrzeug und Gerät wählst du unter Erfassen aus einer Liste. Mit einem Anfangsbuchstaben oder der Suche findest du schnell das Richtige.' },
     { t: 'Neuer Kunde', x: 'In der Kundenliste den Namen eintippen und auf „neu eintragen“ tippen.' },
     { t: 'Neues anlegen', x: 'Neue Arbeiten, Fahrzeuge und Geräte legst du unter Erfassen direkt in der Liste an, ganz unten.', nur: 'chef' },
+    { t: 'Abrechnen', x: 'Kunde antippen, dann stehen alle Einträge einzeln darunter, mit Datum, Fahrer, Maschine, Schlag, Zeiten und Summe.', nur: 'chef' },
     { t: 'Listen aufklappen', x: 'Unter Betrieb sind Mitarbeiter, Kunden, Schläge, Maschinen und Arbeiten eingeklappt. Zum Öffnen auf den Namen tippen.', nur: 'chef' },
     { t: 'Neue Fassungen', x: 'Die App lädt Änderungen jetzt von selbst. Oben rechts steht, welche Fassung installiert ist.' },
     { t: 'Aktualisieren', x: 'Der Reiter, der gerade offen ist, bleibt offen.' }] },
@@ -655,7 +661,7 @@ document.addEventListener('click', async e => {
   if (d.los) los(d.los); if (d.fahrt) los(d.fahrt, true); if (d.plan) openPlan(d.plan); if (d.zwi) { setZwi(+d.zwi && Date.now()); render() }
   if (d.job) openJob(d.job); if (d.neu) openSt(d.neu, null, 'wahl' in d, d.typ); if (d.st) openSt(X.S.stamm[d.st].art, d.st);
   if (d.mf) { mf = d.mf; render() } if (d.heute) { mf = d.heute; mon = day().slice(0, 7); tab = 'std'; render(); scrollTo(0, 0) }
-  if (d.wen) { wen = d.wen; render(); scrollTo(0, 0) } if ('back' in d) { wen = null; render() }
+  if (d.wen) { const k = d.wen; wen = wen == k ? null : k; render(); const b = [...document.querySelectorAll('[data-wen]')].find(x => x.dataset.wen == k); b?.focus({ preventScroll: true }); if (wen && b?.getBoundingClientRect().top < 0) b.scrollIntoView() }
   if (d.karte) karteZeigen(d.karte); if (d.uek) { kundeId(d.uek); toast('Als Kunde übernommen') }
   if (d.erl) { X.setze('notizen', d.erl, { erledigt: true }); toast('Erledigt', () => X.setze('notizen', d.erl, { erledigt: false })) } if (d.ndel) { X.setze('notizen', d.ndel, { deleted: true }); toast('Gelöscht', () => X.setze('notizen', d.ndel, { deleted: false })) }
   if (d.code) openCode(d.code, einl.find(x => x.code == d.code)?.name || '');

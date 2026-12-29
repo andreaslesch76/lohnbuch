@@ -1,8 +1,9 @@
 /* Was gerade geprüft werden soll. Bei jeder neuen Testfassung anpassen: Fassung hochzählen, Punkte austauschen. */
 window.PRUEFEN = {
-  fassung: 'Test 9',
+  fassung: 'Test 10',
   text: 'Neu: Schläge mit Luftbild, Feldgrenzen und Hektar. Die Karte öffnet sich rund um Witzwort.',
   punkte: [
+    { id: 't10-abrechnen', titel: 'Abrechnen', wie: 'Chef-App: Abrechnen, dann „Gut Probe“ antippen. Alle Einträge stehen einzeln darunter, am Ende die Summe. Noch einmal antippen schließt den Kunden wieder.' },
     { id: 't9-klappen', titel: 'Betrieb aufklappen', wie: 'Chef-App: Betrieb. Die Listen sind eingeklappt, daneben steht die Anzahl. Auf „Maschinen“ tippen öffnet die Liste, noch einmal tippen schließt sie. „Neue Maschine“ geht auch ohne Aufklappen.' },
     { id: 't8-fassung', titel: 'Fassung', wie: 'Oben rechts neben „Alles übertragen“ steht klein die Fassung, hier „v9“. So siehst du später in den echten Apps, ob ein Handy schon die neue hat.' },
     { id: 't7-reiter', titel: 'Aktualisieren', wie: 'Einen anderen Reiter öffnen, zum Beispiel Planung, und die Seite aktualisieren. Der Reiter bleibt offen. Nach einem ganz neuen Start beginnt die App wieder vorn.' },
