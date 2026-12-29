@@ -1,8 +1,9 @@
 /* Was gerade geprüft werden soll. Bei jeder neuen Testfassung anpassen: Fassung hochzählen, Punkte austauschen. */
 window.PRUEFEN = {
-  fassung: 'Test 18',
+  fassung: 'Test 19',
   text: 'Neu: Schläge mit Luftbild, Feldgrenzen und Hektar. Die Karte öffnet sich rund um Witzwort.',
   punkte: [
+    { id: 't19-fahrer', titel: 'Spontan mit Fahrer', wie: 'Chef-App: Erfassen, Arbeit und Kunde wählen, „+ Weitere Maschine“, Fahrzeug und als Fahrer „Test Mitarbeiter“ wählen, starten. Die App fragt, ob der Auftrag übertragen werden soll. Danach im selben Browser die Mitarbeiter-App öffnen: Der Auftrag steht unter „Geplant“ und wird dort mit „Starten“ begonnen. Oder oben bei „Fahrer“ gleich den Mitarbeiter wählen.' },
     { id: 't18-maschinen', titel: 'Weitere Maschinen beim Starten', wie: 'Erfassen, unter „Neue Arbeit starten“ oder „Andere Arbeit starten“ auf „+ Maschine ohne Fahrer“ tippen, Fahrzeug und Gerät wählen, Arbeit starten. Oben bei der laufenden Arbeit stehen dann alle Maschinen, nach „Fertig“ sind sie schon eingetragen.' },
     { id: 't17-fahrt', titel: 'Fahrt ohne Anschrift', wie: 'Chef-App: Erfassen, bei „Gut Probe“ auf „Fahrt dorthin“. Die App sagt, dass die Anschrift fehlt. „Anschrift eintragen“ antippen, Straße und Ort eingeben, speichern: Jetzt steht dort „Hof in Google Maps öffnen“.' },
     { id: 't16-zufahrten', titel: 'Mehrere Zufahrten', wie: 'Chef-App: Betrieb, Schläge, einen Schlag öffnen, „Auf der Karte ändern“, „Zufahrten setzen“. Zwei Stellen antippen, übernehmen und speichern. Eine gesetzte Zufahrt noch einmal antippen entfernt sie. In der Mitarbeiter-App steht beim Schlag dann für jede Zufahrt ein eigener Knopf.' },
