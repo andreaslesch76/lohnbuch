@@ -57,51 +57,65 @@ const gbrM = id => stamm('maschine').filter(m => m.gbr == id);
 /* The customer gets one bill for the whole job, always. The use of a partnership's machine is settled apart from it, between the own farm and the partnership */
 const gbrVon = id => { const i = X.S.stamm[id]?.data?.gbr, g = i && X.S.stamm[i]; return g && !g.deleted ? { ...g.data, id: i } : null };
 const nutz = l => l.flatMap(j => { const t = mins(j); return [[j.fzId, t], [j.geId, t], ...(j.extra || []).flatMap(e => [[e.fzId, e.min ?? t], [e.geId, e.min ?? t]])].map(([id, min]) => { const g = gbrVon(id); return g && { j, id, g, min, datum: j.datum, name: sname(id), ab: j.gbrAb?.[id] || '' } }).filter(Boolean) });
+/* use by the other farm: only machine, date, work and time leave it, never customer, field or driver */
+const fremdJ = () => Object.values(X.fremd?.einsaetze || {}).filter(r => !r.deleted && r.data).map(job), hofF = () => X.fremd?.stamm?.firma?.data?.name || 'Anderer Hof', hofE = () => firma() || 'Eigener Hof';
+const fremdN = () => nutz(fremdJ().filter(j => !j.laeuft)).map(n => ({ ...n, hof: hofF(), bis: n.j.bis, j: { id: n.j.id, arbeit: n.j.arbeit } }));
+/* who needs a partnership's machine when: planned or running, own farm and the other one */
+const belegt = (pl, js, hof) => { const m = new Map(gruppen(js.filter(j => j.auftragId), j => j.auftragId)); return [...pl.filter(p => istOffen(m.get(p.id))), ...js.filter(j => j.laeuft)].flatMap(p => [...new Set(mids(p))].filter(gbrVon).map(id => ({ id, datum: p.datum, zeit: p.zeit || '', laeuft: !!p.laeuft, hof }))) };
+const fremdB = () => X.fremd ? belegt(Object.values(X.fremd.auftraege || {}).filter(r => !r.deleted && r.data).map(r => ({ ...r.data, id: r.id })), fremdJ(), hofF()) : [];
+function belegung(d) {
+  if (!X.fremd) return ''; const l = [...belegt(plaene(), jobs(), hofE()), ...fremdB()].filter(b => b.datum == d).sort((a, b) => sname(a.id).localeCompare(sname(b.id), 'de') || (a.zeit || '99').localeCompare(b.zeit || '99'));
+  return '<h3>GbR-Maschinen an diesem Tag</h3>' + (l.map(b => `<div class="item"><b>${esc(sname(b.id))}</b><span class="r">${b.laeuft ? 'Läuft' : b.zeit ? b.zeit + ' Uhr' : 'Ohne Uhrzeit'}</span><span class="mute">${esc(b.hof)}</span></div>`).join('') || '<p class="mute">Noch von keinem Hof eingeplant.</p>');
+}
 const minS = l => l.reduce((a, n) => a + n.min, 0);
 let gz = 'm';
 const gzeit = () => gz == 'm' ? amon : gz == 'j' ? amon.slice(0, 4) : '', gzN = () => gz == 'm' ? monat(amon) : gz == 'j' ? 'Jahr ' + amon.slice(0, 4) : 'gesamte Zeit';
-const gbrL = id => nutz(done().filter(j => j.datum.startsWith(gzeit()))).filter(n => n.g.id == id).reverse(), gbrR = id => { const l = gbrL(id), o = l.filter(n => !n.ab); return o.length ? o : l };
-function gbrSetze(l, v) { for (const [id, x] of gruppen(l, n => n.j.id)) { const d = X.S.einsaetze[id].data, a = { ...d.gbrAb }; for (const n of x) { const w = v(n); w ? a[n.id] = w : delete a[n.id] } X.setze('einsaetze', id, { data: { ...d, gbrAb: a } }) } }
+/* key: id of the partnership, with |f for the use by the other farm */
+const gid = k => k.split('|')[0], gbrL = k => (k.endsWith('|f') ? fremdN() : nutz(done())).filter(n => n.datum.startsWith(gzeit()) && n.g.id == gid(k)).sort((a, b) => a.datum.localeCompare(b.datum)), gbrAlle = k => [...gbrL(gid(k)), ...gbrL(gid(k) + '|f')].sort((a, b) => a.datum.localeCompare(b.datum)), gbrR = id => { const l = gbrL(id), o = l.filter(n => !n.ab); return o.length ? o : l };
+function gbrSetze(l, v) { if (!X.gbrChef) return; for (const [id, x] of gruppen(l, n => n.j.id)) { const f = x[0].hof, d = (f ? X.fremd : X.S).einsaetze[id].data, a = { ...d.gbrAb }; for (const n of x) { const w = v(n); w ? a[n.id] = w : delete a[n.id] } f ? X.setzeFremd(id, a) : X.setze('einsaetze', id, { data: { ...d, gbrAb: a } }) } }
 /* the reminder inside the customer's bill */
 function gbrHinweis(l) {
   if (!amPC()) return ''; /* everything about settling with a partnership stays on the PC */
   return gruppen(nutz(l), n => n.g.id).map(([id, x]) => {
     const o = x.filter(n => !n.ab), y = o.length ? o : x, m = esc([...new Set(y.map(n => n.name))].join(', ')), g = esc(y[0].g.name), h = md(minS(y)) + ' h';
-    return `<div class="gbrh${o.length ? '' : ' abger'}"><p><b>${m}: gehört der ${g}</b></p><p>Die Nutzung bei diesem Kunden (${h}) rechnest du extra mit der GbR ab. ${o.length ? 'Noch offen.' : 'Schon mit der GbR abgerechnet.'}</p><button data-wen="gbr:${esc(id)}">Zur GbR-Abrechnung</button></div>`;
+    return `<div class="gbrh${o.length ? '' : ' abger'}"><p><b>${m}: gehört der ${g}</b></p><p>Die Nutzung bei diesem Kunden (${h}) ${X.gbrChef ? 'rechnest du extra mit der GbR ab' : 'berechnet dir die GbR extra. Der Kunde bekommt trotzdem eine Rechnung über den ganzen Einsatz'}. ${o.length ? 'Noch offen.' : 'Schon mit der GbR abgerechnet.'}</p><button data-wen="gbr:${esc(id)}">Zur GbR-Abrechnung</button></div>`;
   }).join('');
 }
 function gbrAbr() {
   if (!amPC() || !gbrs().length) return '';
   const lose = [...new Set(done().filter(j => j.datum.startsWith(gzeit())).flatMap(mids))].filter(id => X.S.stamm[id] && !X.S.stamm[id].deleted && besitz(X.S.stamm[id].data) == 'Noch nicht zugeordnet').map(id => sname(id));
-  return `<h2 style="margin-top:40px">Mit der GbR abrechnen</h2><p class="mute" style="margin:6px 0 14px">Nutzung der GbR-Maschinen, getrennt von der Rechnung an den Kunden.</p><label style="max-width:340px;margin-bottom:18px">Zeitraum<select id="gbr-z">${[['m', monat(amon)], ['j', 'Jahr ' + amon.slice(0, 4)], ['a', 'Gesamte Zeit']].map(([w, t]) => `<option value="${w}"${w == gz ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` +
+  return `<h2 style="margin-top:40px">${X.gbrChef ? 'Mit der GbR abrechnen' : 'GbR-Abrechnung ansehen'}</h2><p class="mute" style="margin:6px 0 14px">${X.gbrChef ? 'Nutzung der GbR-Maschinen, getrennt von der Rechnung an den Kunden.' : 'Die Nutzung der GbR-Maschinen rechnet der Geschäftsführer der GbR ab. Du siehst hier alles, kannst aber nichts ändern.'}</p><label style="max-width:340px;margin-bottom:18px">Zeitraum<select id="gbr-z">${[['m', monat(amon)], ['j', 'Jahr ' + amon.slice(0, 4)], ['a', 'Gesamte Zeit']].map(([w, t]) => `<option value="${w}"${w == gz ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` +
     (lose.length ? `<p class="miss" style="margin-bottom:14px">Noch keinem Besitzer zugeordnet: ${esc(lose.join(', '))}. Das änderst du unter Betrieb bei der Maschine.</p>` : '') +
-    gbrs().map(g => {
-      const k = 'gbr:' + g.id, l = gbrL(g.id), ab = l.filter(n => n.ab), auf = wen == k, fertig = l.length && ab.length == l.length;
-      return `<section class="kunde${auf ? ' auf' : ''}${fertig ? ' fertig' : ''}"><h3><button class="klapp" data-wen="${esc(k)}" aria-expanded="${auf}"><span class="kn">${esc(g.name)}<span class="mute">${!l.length ? 'Keine Nutzung in diesem Zeitraum' : l.length + (l.length > 1 ? ' Nutzungen' : ' Nutzung') + (fertig ? ', abgerechnet' : ab.length ? ', davon ' + ab.length + ' abgerechnet' : ', noch offen')}</span></span><span class="ks">${md(minS(l))} h</span></button></h3>${auf && l.length ? gbrAuf(g.id, l) : ''}</section>`;
+    gbrs().flatMap(g => X.fremd ? [[g, g.id, hofE()], [g, g.id + '|f', hofF()]] : [[g, g.id, '']]).map(([g, id, hof]) => {
+      const k = 'gbr:' + id, l = gbrL(id), ab = l.filter(n => n.ab), auf = wen == k, fertig = l.length && ab.length == l.length;
+      return `<section class="kunde${auf ? ' auf' : ''}${fertig ? ' fertig' : ''}"><h3><button class="klapp" data-wen="${esc(k)}" aria-expanded="${auf}"><span class="kn">${esc(g.name + (hof ? ', ' + hof : ''))}<span class="mute">${!l.length ? 'Keine Nutzung in diesem Zeitraum' : l.length + (l.length > 1 ? ' Nutzungen' : ' Nutzung') + (fertig ? ', abgerechnet' : ab.length ? ', davon ' + ab.length + ' abgerechnet' : ', noch offen')}</span></span><span class="ks">${md(minS(l))} h</span></button></h3>${auf && l.length ? gbrAuf(id, l) : ''}</section>`;
     }).join('');
 }
 function gbrAuf(id, l) {
   const r = gbrR(id), offen = r.some(n => !n.ab), teils = r.length < l.length;
-  return `<div class="posten">${l.map(n => `<button class="item${n.ab ? ' abger' : ''}" data-job="${esc(n.j.id)}"><b>${dDate(n.datum)}, ${esc(n.name)}</b><b class="r">${md(n.min)} h</b><span class="mute">${esc(['bei ' + kname(n.j), n.j.arbeit, n.j.schlag, wer(n.j.user_id)].filter(Boolean).join(', '))}</span>${n.ab ? `<span></span><span class="mute">Mit der GbR abgerechnet am ${dDate(n.ab)}</span>` : ''}</button>`).join('')}
+  return `<div class="posten">${l.map(n => `<${n.hof ? 'div' : 'button'} class="item${n.ab ? ' abger' : ''}"${n.hof ? '' : ` data-job="${esc(n.j.id)}"`}><b>${dDate(n.datum)}, ${esc(n.name)}</b><b class="r">${md(n.min)} h</b><span class="mute">${esc((n.hof ? [n.j.arbeit] : ['bei ' + kname(n.j), n.j.arbeit, n.j.schlag, wer(n.j.user_id)]).filter(Boolean).join(', '))}</span>${n.ab ? `<span></span><span class="mute">Mit der GbR abgerechnet am ${dDate(n.ab)}</span>` : ''}</${n.hof ? 'div' : 'button'}>`).join('')}
     <div class="sum">${teils ? `<span>Schon abgerechnet</span><span>${md(minS(l) - minS(r))} h</span>` : ''}${gruppen(r, n => n.name).map(([t, x]) => `<span>${esc(t)}</span><span>${md(minS(x))} h</span>`).join('')}<b class="big">${teils ? 'Noch offen' : 'Summe'}</b><b class="big">${md(minS(r))} h</b><span>${offen ? 'Für die GbR' : 'Abgerechnet'}</span><b>${dez(minS(r))} Stunden</b></div>
-    <div class="row go">${offen ? '<button class="main" data-gmark>Mit der GbR abgerechnet</button>' : '<button data-gzur>Abrechnung zurücknehmen</button>'}<button data-gpdf>PDF für die GbR</button><button data-gber>Bericht für Teilhaber</button><button data-gcopy>Kopieren</button></div><p class="mute small" style="margin-top:10px">Der Bericht für Teilhaber zeigt alle Nutzungen im gewählten Zeitraum, aber keine Kunden, Schläge und Fahrer.</p></div>`;
+    <div class="row go">${!X.gbrChef ? '' : offen ? '<button class="main" data-gmark>Mit der GbR abgerechnet</button>' : '<button data-gzur>Abrechnung zurücknehmen</button>'}<button data-gpdf>PDF für die GbR</button><button data-gber>Bericht für Teilhaber</button><button data-gcopy>Kopieren</button></div><p class="mute small" style="margin-top:10px">Der Bericht für Teilhaber zeigt alle Nutzungen im gewählten Zeitraum, aber keine Kunden, Schläge und Fahrer.</p></div>`;
 }
-const gbrText = (id, r) => [`Nutzung der Maschinen der ${X.S.stamm[id].data.name}, ${gzN()}`, ...(firma() ? ['Erfasst von: ' + firma()] : []), '', ...r.map(n => `${dDate(n.datum)}  ${n.name} bei ${kname(n.j)}, ${n.j.arbeit}: ${md(n.min)} h`), '', ...gruppen(r, n => n.name).map(([t, x]) => `${t}: ${dez(minS(x))} Stunden`), `Summe: ${dez(minS(r))} Stunden`].join('\n');
-function gbrPdf(id, r) { pdf(`Nutzung der Maschinen der ${X.S.stamm[id].data.name}, ${gzN()}`, r, n => n.name, [['Datum', 54, n => dDate(n.datum)], ['Maschine', 0, n => n.name], ['Bei Kunde', 0, n => kname(n.j)], ['Arbeit', 0, n => n.j.arbeit], ['Schlag', 0, n => n.j.schlag], ['Stunden', 46, n => dez(n.min), 1]]) }
+const gbrTitel = (id, r) => `Nutzung der Maschinen der ${X.S.stamm[gid(id)].data.name}${r[0]?.hof ? ' durch ' + r[0].hof : ''}, ${gzN()}`;
+const gbrText = (id, r) => [gbrTitel(id, r), ...(firma() && !r[0]?.hof ? ['Erfasst von: ' + firma()] : []), '', ...r.map(n => `${dDate(n.datum)}  ${n.name}${n.hof ? '' : ' bei ' + kname(n.j)}, ${n.j.arbeit}: ${md(n.min)} h`), '', ...gruppen(r, n => n.name).map(([t, x]) => `${t}: ${dez(minS(x))} Stunden`), `Summe: ${dez(minS(r))} Stunden`].join('\n');
+function gbrPdf(id, r) { const f = r[0]?.hof; pdf(gbrTitel(id, r), r, n => n.name, [['Datum', 54, n => dDate(n.datum)], ['Maschine', 0, n => n.name], ...(f ? [] : [['Bei Kunde', 0, n => kname(n.j)]]), ['Arbeit', 0, n => n.j.arbeit], ...(f ? [] : [['Schlag', 0, n => n.j.schlag]]), ['Stunden', 46, n => dez(n.min), 1]]) }
 /* for the other partners: what was used and whether it is settled, without customers, fields and drivers */
-function gbrBericht(id, l) { pdf(`Bericht für die Teilhaber der ${X.S.stamm[id].data.name}, ${gzN()}`, l, n => n.name, [['Datum', 54, n => dDate(n.datum)], ['Maschine', 0, n => n.name], ['Arbeit', 0, n => n.j.arbeit], ['Genutzt von', 0, () => firma() || 'Eigener Hof'], ['Stand', 0, n => n.ab ? 'abgerechnet am ' + dDate(n.ab) : 'noch offen'], ['Stunden', 46, n => dez(n.min), 1]]) }
+function gbrBericht(id) { pdf(`Bericht für die Teilhaber der ${X.S.stamm[gid(id)].data.name}, ${gzN()}`, gbrAlle(id), n => n.name, [['Datum', 54, n => dDate(n.datum)], ['Maschine', 0, n => n.name], ['Arbeit', 0, n => n.j.arbeit], ['Genutzt von', 0, n => n.hof || hofE()], ['Stand', 0, n => n.ab ? 'abgerechnet am ' + dDate(n.ab) : 'noch offen'], ['Stunden', 46, n => dez(n.min), 1]]) }
 function gbrDaten(name, hoefe, id) {
   if (!name) throw Error('Bitte einen Namen für die GbR eintragen.');
   if (gbrs().some(g => g.id != id && same(g.name, name))) throw Error('Diese GbR gibt es schon.');
   return { name, hoefe };
 }
+const nurSehen = (titel, zeilen) => open({ kind: 'fest' }, `<h2>${esc(titel)}</h2>${zeilen.filter(Boolean).map(z => `<p>${esc(z)}</p>`).join('')}<p class="mute" style="margin-top:12px">Das verwaltet der Geschäftsführer der GbR. Du kannst es hier nur ansehen.</p>` + foot(false, '', ''));
 function besitzFeld(m, alt) {
+  if (!X.gbrChef) return '';
   const l = gbrs(), da = m.gbr === '' || l.some(g => g.id == m.gbr), offen = l.length && !da;
   return `<label class="full">Gehört<select id="x-gbr">${offen ? '<option value="?">Bitte wählen</option>' : ''}<option value="">Eigener Hof</option>${l.map(g => `<option value="${esc(g.id)}"${g.id == m.gbr ? ' selected' : ''}>${esc(g.name)}${g.hoefe ? ' (' + esc(g.hoefe) + ')' : ''}</option>`).join('')}<option value="neu">+ Neue GbR anlegen</option></select></label><div class="two full" id="x-gneu" hidden>${gbrFelder({})}</div>`;
 }
 const gbrFelder = g => f('x-gname', 'Name der GbR', g.name, 'full maxlength="60" placeholder="z. B. Muster GbR"') + f('x-ghoefe', 'Beteiligte Höfe', g.hoefe, 'full maxlength="120" placeholder="z. B. Hof A, Hof B, Hof C"');
 function openGbr(id) {
-  const l = id ? gbrM(id) : [];
+  const l = id ? gbrM(id) : []; if (id && X.gemein(id)) return nurSehen(sname(id), [X.S.stamm[id].data.hoefe && 'Beteiligte Höfe: ' + X.S.stamm[id].data.hoefe, 'Maschinen: ' + (l.map(m => m.name).join(', ') || 'noch keine')]);
   open({ kind: 'gbr', id: id || 'gbr-' + uid() }, `<h2>${id ? 'GbR ändern' : 'Neue GbR'}</h2><div class="two">${gbrFelder(id ? X.S.stamm[id].data : {})}</div>${id ? `<p class="mute" style="margin-top:12px">${l.length ? 'Maschinen: ' + esc(l.map(m => m.name).join(', ')) : 'Noch keine Maschine zugeordnet. Das geht bei jeder Maschine im Feld „Gehört“.'}</p>` : ''}` + foot(id));
 }
 /* what each machine did: hours of the job, for machines without driver their own hours. The area belongs to the main machines only */
@@ -114,11 +128,12 @@ function leistung(l) {
 function doppelt(neu, ohne = '') {
   const m = dazu(), da = [...plaene().filter(p => p.id != ohne && istOffen(m.get(p.id))), ...running().filter(j => !ohne || j.auftragId != ohne)], r = new Set();
   neu.forEach((p, i) => { for (const q of [...neu.slice(i + 1), ...da]) if (q.datum == p.datum && q.id !== p.id && (q.user_id != p.user_id || p.zeit && p.zeit == q.zeit)) { const x = mids(q), b = [...new Set(mids(p))].filter(id => x.includes(id)).map(id => sname(id)); if (b.length) r.add(`${b.join(' und ')} auch bei ${kname(q)} (${q.zeit ? q.zeit + ' Uhr, ' : ''}${wer(q.user_id)}).`) } });
+  const fb = fremdB(); for (const p of neu) for (const q of fb) if (q.datum == p.datum && mids(p).includes(q.id)) r.add(`${sname(q.id)} auch bei ${q.hof} (${q.zeit ? q.zeit + ' Uhr' : q.laeuft ? 'läuft gerade' : 'ohne Uhrzeit'}).`);
   return r.size ? ['Doppelt verplant:', ...r] : [];
 }
 const stunden = s => num(String(s ?? '').replace(/\.(?=\d{3}(\D|$))/g, '')), std0 = n => nf(n, 0, 0);
 /* counter: the last reading plus the hours recorded since then. Work outside the app is missing until the next reading */
-const zaehler = m => (m.zst || 0) + done().filter(j => j.bis > (m.zts || 0)).reduce((a, j) => { const t = mins(j); return a + (j.fzId == m.id || j.geId == m.id ? t : 0) + (j.extra || []).reduce((b, e) => b + (e.fzId == m.id || e.geId == m.id ? e.min ?? t : 0), 0) }, 0) / 60;
+const zaehler = m => (m.zst || 0) + done().filter(j => j.bis > (m.zts || 0)).reduce((a, j) => { const t = mins(j); return a + (j.fzId == m.id || j.geId == m.id ? t : 0) + (j.extra || []).reduce((b, e) => b + (e.fzId == m.id || e.geId == m.id ? e.min ?? t : 0), 0) }, 0) / 60 + (m.gbr && X.fremd ? minS(fremdN().filter(n => n.id == m.id && n.bis > (m.zts || 0))) / 60 : 0);
 function plusMonate(s, n) { const [y, m, t] = s.split('-').map(Number), d = new Date(y, m - 1 + n, 1); d.setDate(Math.min(t, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return day(d) }
 function faellig(m) {
   const jetzt = zaehler(m);
@@ -181,7 +196,7 @@ async function sichern() {
   X.setze('stamm', 'sicherung', { art: 'firma', deleted: false, data: { am: day() } }); merkeU({}); toast('Sicherung liegt bei deinen Downloads');
 }
 /* Work done on the PC: ask once whether to back it up, when billing is left or nothing happened for two minutes. "Später" rests for two hours */
-const UK = 'lohnbuch-ungesichert' + (X.DEMO ? '-test' : ''); let zuletztG = Date.now(), abrNeu = false;
+const UK = 'lohnbuch-ungesichert' + (X.DEMO ? '-test' : '') + X.HOF; let zuletztG = Date.now(), abrNeu = false;
 const ungesichert = () => { try { return JSON.parse(localStorage.getItem(UK)) || {} } catch { return {} } }, merkeU = v => { try { localStorage.setItem(UK, JSON.stringify(v)) } catch {} };
 if (CHEF) {
   const setze = X.setze; X.setze = (...a) => { if (amPC() && a[1] != 'sicherung') { merkeU({ ...ungesichert(), neu: true }); abrNeu ||= tab == 'abr' } return setze(...a) };
@@ -209,7 +224,7 @@ async function zurueckholen(file) {
   open({ kind: 'frage', ja: () => { for (const [t, id, w] of l) X.setze(t, id, { ...w, deleted: false }); toast(l.length + (l.length > 1 ? ' Einträge' : ' Eintrag') + ' zurückgeholt') } }, `<h2>Fehlendes zurückholen?</h2><p>In der Sicherung vom ${esc(vom)} stehen Einträge, die hier fehlen:</p><p style="margin:10px 0"><b>${[[z('einsaetze'), 'Einsätze'], [z('auftraege'), 'Aufträge'], [z('stamm'), 'Kunden, Maschinen, Arbeiten und Schläge'], [z('notizen'), 'Notizen']].filter(x => x[0]).map(x => x[1] + ': ' + x[0]).join('<br>')}</b></p><p>Vorhandenes bleibt unverändert. Was du gelöscht hast, bleibt gelöscht.${ohne}</p><p class="err" id="d-err" role="alert"></p><div class="foot row"><button class="main" type="submit">Ja, zurückholen</button><button type="button" data-close>Abbrechen</button></div>`);
 }
 
-const PK = () => 'lohnbuch-pause-' + X.id;
+const PK = () => 'lohnbuch-pause-' + X.id + X.HOF;
 const zwi = () => { let t = 0; try { t = +localStorage.getItem(PK()) } catch {} return t && Date.now() - t < 12 * 36e5 && !jobs().some(j => j.user_id == X.id && (j.laeuft || j.bis > t)) ? t : 0 };
 const setZwi = t => { try { t ? localStorage.setItem(PK(), t) : localStorage.removeItem(PK()) } catch {} };
 const gruppen = (l, f) => { const g = new Map(); for (const j of l) { const k = f(j); g.has(k) ? g.get(k).push(j) : g.set(k, [j]) } return [...g] };
@@ -273,7 +288,7 @@ const SEITEN = {
   <div class="block"><div class="head">${klapp('kl', 'Kunden')}<button data-neu="kunde">Neuer Kunde</button></div><p class="mute" id="kl-n"></p><div id="kl" hidden></div></div>
   <div class="block"><div class="head">${klapp('sl', 'Schläge')}<button data-neu="schlag">Neuer Schlag</button></div><div id="sl" hidden></div></div>
   <div class="block"><div class="head">${klapp('ml', 'Maschinen')}<button data-neu="maschine">Neue Maschine</button></div><div id="ml" hidden></div></div>
-  <div class="block"><div class="head">${klapp('gl', 'Gemeinschaften (GbR)')}<button data-gneu>Neue GbR</button></div><div id="gl" hidden></div></div>
+  <div class="block"><div class="head">${klapp('gl', 'Gemeinschaften (GbR)')}${X.gbrChef ? '<button data-gneu>Neue GbR</button>' : ''}</div><div id="gl" hidden></div></div>
   <div class="block"><div class="head">${klapp('al', 'Arbeiten')}<button data-neu="arbeit">Neue Arbeit</button></div><div id="al" hidden></div></div>
   <div class="block"><div class="head">${klapp('mw', 'Auswertung je Maschine')}</div><div id="mw" hidden><label>Zeitraum<select id="mw-z"></select></label><div id="mw-l" style="margin-top:14px"></div></div></div>
   <div class="block"><h2>Datensicherung</h2><p id="si-am" style="margin:8px 0"></p><p class="mute" style="margin-bottom:12px">Die Datei enthält alle Stunden, Kunden, Maschinen und Namen. Bewahre sie so auf, dass kein Fremder darankommt, am besten zusätzlich auf einem USB-Stick.</p><div id="si-pc"><button class="main" data-sichern>Sicherung speichern</button><label style="margin-top:14px">Fehlendes aus einer Sicherung zurückholen<input id="i-sich" type="file" accept=".json,application/json"></label></div><p id="si-handy" class="mute">Speichern geht in der Chef-App am PC.</p></div>
@@ -294,7 +309,7 @@ for (const el of document.querySelectorAll('[data-konto]')) el.innerHTML = KONTO
 
 /* ---------- Anzeige ---------- */
 /* a reload stays on the open tab, a fresh start begins at the first one */
-const KT = 'lohnbuch-reiter-' + (CHEF ? 'chef' : 'ma'); let tab = TABS[0][0]; try { const t = sessionStorage.getItem(KT); if (TABS.some(x => x[0] == t)) tab = t } catch {}
+const KT = 'lohnbuch-reiter-' + (CHEF ? 'chef' : 'ma') + X.HOF; let tab = TABS[0][0]; try { const t = sessionStorage.getItem(KT); if (TABS.some(x => x[0] == t)) tab = t } catch {}
 let sel = '', fz = '', ge = '', mon = day().slice(0, 7), mf = '', wen = null, D = null, einl = [], loginArt = '', pday = day(), pwer = '', losUm = 0;
 function pick(id) { sel = id; const w = stamm('arbeit').find(w => w.id == id), l = done().find(j => j.user_id == X.id && j.arbeitId == id) || w || {}; fz = live(l.fzId, 'maschine'); ge = live(l.geId, 'maschine') }
 function tick() {
@@ -431,7 +446,7 @@ const offenM = l => sum(l.filter(j => !j.abgerechnet));
 function abr() {
   const alle = done(), jahr = amon.slice(0, 4), l = alle.filter(j => j.datum.startsWith(amon)), ges = sum(l), off = offenM(l);
   const g = gruppen(l, kkey).map(([k, l]) => ({ k, l, s: sum(l) })).sort((a, b) => b.s - a.s);
-  if (wen && !g.some(x => x.k == wen) && !(amPC() && gbrs().some(x => 'gbr:' + x.id == wen))) wen = null;
+  if (wen && !g.some(x => x.k == wen) && !(amPC() && wen.startsWith('gbr:') && gbrs().some(x => x.id == gid(wen.slice(4))))) wen = null;
   const felder = Array.from({ length: 12 }, (_, i) => {
     const m = jahr + '-' + p2(i + 1), x = alle.filter(j => j.datum.startsWith(m)), s = sum(x), o = offenM(x), rot = s ? Math.round((s - o) / s * 100) : x.length && x.every(j => j.abgerechnet) ? 100 : 0;
     return `<button class="mo${x.length ? ' voll' : ''}" data-amon="${m}" style="--p:${rot}%"${m == amon ? ' aria-current="true"' : ''} aria-label="${monat(m)}, ${x.length ? md(s) + ' Stunden, ' + (o ? md(o) + ' offen' : 'abgerechnet') : 'keine Einträge'}"><b>${monat(m, { month: 'short' }).replace('.', '')}</b><span>${x.length ? md(s) + ' h' : ''}</span></button>`;
@@ -458,7 +473,7 @@ const notizen = () => Object.values(X.S.notizen).filter(n => !n.deleted).sort((a
 function ueb() {
   const r = running(), t = done().filter(j => j.datum == day()), n = notizen().filter(n => !n.erledigt);
   $('u-head').textContent = r.length ? (r.length > 1 ? r.length + ' Arbeiten laufen' : 'Eine Arbeit läuft') : 'Gerade läuft keine Arbeit';
-  const w = stamm('maschine').flatMap(faellig).filter(w => w.bald).sort((a, b) => a.rest - b.rest);
+  const w = stamm('maschine').filter(m => !X.gemein(m.id)).flatMap(faellig).filter(w => w.bald).sort((a, b) => a.rest - b.rest);
   put($('uebersicht'), (sichFaellig() ? `<div class="item"><b>Datensicherung ist fällig</b>${amPC() ? '<button data-sichern>Jetzt sichern</button>' : '<span></span>'}<span class="mute full">${letzteS() ? 'Letzte Sicherung am ' + dDate(letzteS()) : 'Es gibt noch keine Sicherung'}${amPC() ? '' : '. Bitte am PC speichern'}</span></div>` : '') + r.map(j => `<button class="item" data-job="${esc(j.id)}"><b>${esc(wer(j.user_id))}</b><b class="r">${j.pauseSeit ? 'Pause' : 'seit ' + hm(j.von)}</b><span class="mute">${esc([tut(j), j.schlag, mtxt(j)].filter(Boolean).join(', '))}</span><span class="r mute">${j.datum != day() ? 'vom ' + dDate(j.datum) : ''}</span></button>`).join('') +
     `<h3>Heute fertig: ${md(sum(t))} h</h3>` + (gruppen(t, j => j.user_id).map(([u, x]) => `<button class="item" data-heute="${esc(u)}"><b>${esc(wer(u))}</b><b class="r">${md(sum(x))} h</b><span class="mute">${esc([...new Set(x.map(kname))].join(', '))}</span></button>`).join('') || '<p class="mute">Heute ist noch nichts eingetragen.</p>') +
     (w.length ? '<h3>Wartung</h3>' + w.map(w => `<div class="item"><b>${esc(w.m.name)}: ${esc(w.was)}</b><button data-wfertig="${esc(w.m.id)}" data-wi="${w.i}">Erledigt</button><span class="${w.rest <= 0 ? 'miss' : 'mute'}">${w.text}</span></div>`).join('') : '') +
@@ -471,13 +486,13 @@ function plan() {
   const z = (p, spaet) => `<button class="item" data-plan="${esc(p.id)}"><b>${p.zeit ? p.zeit + ' Uhr, ' : ''}${esc(tut(p))}</b><b class="r">${stand(p)}</b><span class="mute">${esc([spaet ? wer(p.user_id) : '', ptxt(p), p.notiz].filter(Boolean).join(', '))}</span><span class="r mute">${spaet ? 'vom ' + dDate(p.datum) : ''}</span>${klar(p)}</button>`;
   $('p-name').textContent = tagN(pday); $('b-heute').hidden = pday == day();
   put($('plist'), (gruppen(l, p => p.user_id).map(([u, x]) => `<h3>${esc(wer(u))}</h3>` + x.map(p => z(p)).join('')).join('') || '<div class="empty"><h3>Noch nichts geplant</h3><p>Lege fest, wer mit welcher Maschine zu welchem Kunden fährt. Der Fahrer tippt dann unter Erfassen nur noch auf Starten.</p></div>') +
-    (alt.length ? '<h3>Von früheren Tagen noch offen</h3>' + alt.map(p => z(p, true)).join('') : ''));
+    (alt.length ? '<h3>Von früheren Tagen noch offen</h3>' + alt.map(p => z(p, true)).join('') : '') + belegung(pday));
 }
 function not() {
   put($('nlist'), notizen().filter(n => n.user_id == X.id).slice(0, 50).map(n => `<div class="item"><b class="txt">${esc(n.text)}</b>${n.erledigt ? '<span class="r mute">Erledigt</span>' : `<button class="del" data-ndel="${esc(n.id)}">Löschen</button>`}</div>`).join(''));
 }
 /* which lists under Betrieb are open, a reload keeps them */
-const KO = 'lohnbuch-offen'; let aufgeklappt = []; try { aufgeklappt = JSON.parse(sessionStorage.getItem(KO)) || [] } catch {}
+const KO = 'lohnbuch-offen' + X.HOF; let aufgeklappt = []; try { aufgeklappt = JSON.parse(sessionStorage.getItem(KO)) || [] } catch {}
 let mwz = '';
 const klappe = (id, auf) => { aufgeklappt = aufgeklappt.filter(x => x != id); if (auf) aufgeklappt.push(id); try { sessionStorage.setItem(KO, JSON.stringify(aufgeklappt)) } catch {} };
 function betr() {
@@ -498,8 +513,8 @@ function betr() {
   $('kl-n').textContent = fremd.length && !aufgeklappt.includes('kl') ? fremd.length + ' von Mitarbeitern eingetragen, noch nicht übernommen' : '';
   put($('kl'), fremd.map(n => `<div class="item"><b>${esc(n)}</b><button data-uek="${esc(n)}">Übernehmen</button><span class="mute">Von einem Mitarbeiter eingetragen</span></div>`).join('') + (stamm('kunde').map(k => z(k, [k.ort, k.tel].filter(Boolean).join(', '))).join('') || '<p class="mute">Noch keine Kunden angelegt.</p>'));
   put($('sl'), gruppen(stamm('schlag').map(s => ({ ...s, k: sname(s.kundeId) || 'Ohne Kunde' })).sort((a, b) => a.k.localeCompare(b.k, 'de')), s => s.k).map(([k, l]) => `<p class="day">${esc(k)}</p>` + l.map(s => z(s, [s.ha != null ? nf(s.ha) + ' ha' : '', hatKarte(s) ? '' : 'noch ohne Karte', s.notiz].filter(Boolean).join(', '))).join('')).join('') || '<p class="mute">Noch keine Schläge angelegt. Du kannst sie auf dem Luftbild antippen, die Fläche rechnet die App aus.</p>');
-  put($('ml'), [['f', 'Fahrzeuge'], ['g', 'Geräte']].map(([a, t]) => `<p class="day">${t}</p>` + (stamm('maschine').filter(m => m.typ == a).map(m => { const w = faellig(m)[0]; return z(m, [besitz(m), m.zts && m.zst ? 'Zähler etwa ' + std0(zaehler(m)) : '', w ? w.was + ' ' + w.text : ''].filter(Boolean).join(', ')) }).join('') || '<p class="mute">Noch nichts angelegt.</p>')).join(''));
-  put($('gl'), gbrs().map(g => `<button class="item" data-gst="${esc(g.id)}"><b>${esc(g.name)}</b><span class="r mute">Ändern</span><span class="mute">${esc([g.hoefe, gbrM(g.id).length == 1 ? '1 Maschine' : gbrM(g.id).length + ' Maschinen'].filter(Boolean).join(', '))}</span></button>`).join('') || '<p class="mute">Noch keine GbR angelegt. Gehört eine Maschine mehreren Höfen zusammen, legst du die GbR hier an und wählst sie dann bei der Maschine aus.</p>');
+  put($('ml'), [['f', 'Fahrzeuge'], ['g', 'Geräte']].map(([a, t]) => `<p class="day">${t}</p>` + (stamm('maschine').filter(m => m.typ == a).map(m => { const w = faellig(m)[0]; return z(m, [besitz(m), m.zts && m.zst ? 'Zähler etwa ' + std0(zaehler(m)) : '', w ? w.was + ' ' + w.text : ''].filter(Boolean).join(', '), X.gemein(m.id) ? 'Ansehen' : 'Ändern') }).join('') || '<p class="mute">Noch nichts angelegt.</p>')).join(''));
+  put($('gl'), gbrs().map(g => `<button class="item" data-gst="${esc(g.id)}"><b>${esc(g.name)}</b><span class="r mute">${X.gemein(g.id) ? 'Ansehen' : 'Ändern'}</span><span class="mute">${esc([g.hoefe, gbrM(g.id).length == 1 ? '1 Maschine' : gbrM(g.id).length + ' Maschinen'].filter(Boolean).join(', '))}</span></button>`).join('') || '<p class="mute">Noch keine GbR angelegt. Gehört eine Maschine mehreren Höfen zusammen, legst du die GbR hier an und wählst sie dann bei der Maschine aus.</p>');
   put($('al'), stamm('arbeit').map(w => z(w, mtxt(w))).join('') || '<p class="mute">Noch keine Arbeiten angelegt.</p>');
   if (document.activeElement != $('c-firma')) $('c-firma').value = firma();
 }
@@ -596,7 +611,7 @@ const NEUES = [
     { t: 'Maschine ohne Fahrer', x: 'Fährt der Kunde selbst, zählt nur die Maschine, kein Lohn.' },
     { t: 'PDF erstellen', x: 'Die Stunden werden direkt als PDF heruntergeladen.' }] }
 ];
-const NK = 'lohnbuch-neues-' + (X.DEMO ? 'test-' : '') + (CHEF ? 'chef' : 'ma');
+const NK = 'lohnbuch-neues-' + (X.DEMO ? 'test-' : '') + (CHEF ? 'chef' : 'ma') + X.HOF;
 let neuAuf = false, neuDa = false;
 const gelesen = () => { try { return +localStorage.getItem(NK) || 0 } catch { return NEUES[0].nr } }; /* without storage it would pop up at every start */
 const fuerMich = v => v.punkte.some(p => !p.nur || p.nur == (CHEF ? 'chef' : 'ma'));
@@ -629,6 +644,7 @@ const xread = (list = 'x-list') => [...$(list).children].filter(r => !r.querySel
 function openJob(id, o = {}) {
   const j = o.j || (X.S.einsaetze[id] && job(X.S.einsaetze[id])); if (!j) return;
   if ((j.abgerechnet || Object.keys(j.gbrAb || {}).length) && !CHEF) return open({ kind: 'fest' }, `<h2>${esc(j.arbeit)}</h2><p>${esc(kname(j))}, ${dDate(j.datum)}, ${md(mins(j))} h</p><p class="mute">Schon abgerechnet und deshalb nicht mehr änderbar. Stimmt etwas nicht, sprich bitte mit deinem Chef.</p>` + foot(false, '', ''));
+  if (!X.gbrChef && Object.keys(j.gbrAb || {}).length) return open({ kind: 'fest' }, `<h2>${esc(j.arbeit)}</h2><p>${esc(kname(j))}, ${dDate(j.datum)}, ${md(mins(j))} h</p><p class="mute">Die Nutzung der GbR-Maschine ist schon abgerechnet und der Eintrag deshalb nicht mehr änderbar. Stimmt etwas nicht, sprich bitte mit dem Geschäftsführer der GbR.</p>` + foot(false, '', ''));
   const ws = stamm('arbeit'); if (!ws.some(w => w.id == j.arbeitId)) ws.unshift({ id: j.arbeitId || '', name: j.arbeit });
   open({ kind: 'job', id, j, prev: o.prev, neu: !!o.j }, `<h2>${o.prev ? 'Arbeit beendet' : o.j ? 'Arbeit nachtragen' : 'Eintrag ändern'}</h2><div class="two">
   ${CHEF ? `<label class="full">Mitarbeiter<select id="j-wer">${team().filter(m => m.aktiv || m.user_id == j.user_id).map(m => `<option value="${esc(m.user_id)}"${m.user_id == j.user_id ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>` : ''}
@@ -689,6 +705,7 @@ function readJob() {
 function calc() { if ($('g-ha')) return fuellRechne(); const c = $('j-calc'); if (!c) return; try { const n = readJob(); c.textContent = 'Arbeitszeit: ' + md(mins(n)) + ' h (' + dez(mins(n)) + ' Stunden)' } catch { c.textContent = 'Die Arbeitszeit erscheint, sobald Beginn und Ende stimmen.' } }
 const ART = { kunde: 'Kunde', maschine: 'Maschine', arbeit: 'Arbeit', schlag: 'Schlag' };
 function openSt(art, id, wahl, typ = 'f') {
+  if (id && X.gemein(id)) return nurSehen(sname(id), ['Gehört: ' + besitz(X.S.stamm[id].data)]);
   const r = id ? X.S.stamm[id].data : {}, neu = { kunde: 'Neuer Kunde', maschine: 'Neue Maschine', arbeit: 'Neue Arbeit', schlag: 'Neuer Schlag' }[art];
   open({ kind: 'st', art, id: id || (art == 'schlag' ? 'sl' : art[0]) + '-' + uid(), wahl, geo: { g: r.g || [], zu: zuf(r) } }, `<h2>${id ? ART[art] + ' ändern' : neu}</h2><div class="two">${f('x-name', 'Name', r.name, 'full')}` + {
     kunde: f('x-ort', 'Anschrift', r.ort, 'full') + f('x-tel', 'Telefon', r.tel, 'full type="tel"') + (r.ort ? `<p class="full">${mapA(r.ort, 'Anschrift in Google Maps öffnen')}</p>` : ''),
@@ -789,7 +806,7 @@ $('form').addEventListener('submit', async e => {
       if (sk === '') throw Error('Bitte einen Kunden wählen.'); if (Number.isNaN(sh)) throw Error('Fläche: bitte eine Zahl eingeben, zum Beispiel 4,5.');
       if (stamm(art).some(r => r.id != id && same(r.name, name) && (!sk || same(sname(r.kundeId), sk)))) throw Error(sk ? 'Diesen Schlag gibt es bei dem Kunden schon.' : art == 'maschine' ? 'Diesen Namen gibt es schon. Häng zum Beispiel den Besitzer an, damit die Fahrer die richtige Maschine wählen.' : 'Diesen Namen gibt es schon.');
       const wart = art == 'maschine' ? readWart({ ...X.S.stamm[id]?.data, id }) : null;
-      let gbr = v['x-gbr'];
+      let gbr = v['x-gbr'] ?? '';
       if (gbr == '?') throw Error('Bitte wählen, wem die Maschine gehört.');
       if (gbr == 'neu') { const g = gbrDaten(v['x-gname'].trim(), v['x-ghoefe'].trim()); gbr = 'gbr-' + uid(); X.setze('stamm', gbr, { art: 'firma', deleted: false, data: g }) }
       if (tab == 'betr') klappe({ kunde: 'kl', schlag: 'sl', maschine: 'ml', arbeit: 'al' }[art], true); /* show what was just saved */
@@ -930,11 +947,11 @@ document.addEventListener('click', async e => {
   if (d.wfertig) { const alt = X.S.stamm[d.wfertig].data, m = { ...alt, id: d.wfertig }, w = alt.wart[+d.wi]; X.setze('stamm', d.wfertig, { data: { ...alt, wart: alt.wart.map((x, i) => i != +d.wi ? x : x.art == 'm' ? { ...x, am: day() } : { ...x, bei: zaehler(m) }) } }); toast(w.was + ' erledigt', () => X.setze('stamm', d.wfertig, { data: { ...X.S.stamm[d.wfertig].data, wart: alt.wart } })) }
   if (wen?.startsWith('gbr:') && ['gcopy', 'gpdf', 'gber', 'gmark', 'gzur'].some(k => k in d)) {
     const id = wen.slice(4), l = gbrL(id), r = gbrR(id), n = x => x + (x > 1 ? ' Nutzungen' : ' Nutzung');
-    if ('gcopy' in d) copy(gbrText(id, r)); if ('gpdf' in d) gbrPdf(id, r); if ('gber' in d) gbrBericht(id, l);
+    if ('gcopy' in d) copy(gbrText(id, r)); if ('gpdf' in d) gbrPdf(id, r); if ('gber' in d) gbrBericht(id);
     if ('gmark' in d) { gbrSetze(r, () => day()); toast(n(r.length) + ' mit der GbR abgerechnet', () => gbrSetze(r, () => '')) }
     if ('gzur' in d) { gbrSetze(l, () => ''); toast(n(l.length) + ' wieder offen', () => gbrSetze(l, x => x.ab)) }
   }
-  if ('mark' in d) { const offenG = [...new Set(nutz(openL(wen)).filter(n => !n.ab).map(n => n.name))].join(', '), l = openL(wen).map(j => j.id), set = v => l.forEach(id => X.setze('einsaetze', id, { abgerechnet: v })); set(day()); toast(l.length + (l.length > 1 ? ' Einträge' : ' Eintrag') + ' abgerechnet.' + (offenG ? ' Noch mit der GbR abrechnen: ' + offenG + '.' : ''), () => set(null)) }
+  if ('mark' in d) { const offenG = !X.gbrChef ? '' : [...new Set(nutz(openL(wen)).filter(n => !n.ab).map(n => n.name))].join(', '), l = openL(wen).map(j => j.id), set = v => l.forEach(id => X.setze('einsaetze', id, { abgerechnet: v })); set(day()); toast(l.length + (l.length > 1 ? ' Einträge' : ' Eintrag') + ' abgerechnet.' + (offenG ? ' Noch mit der GbR abrechnen: ' + offenG + '.' : ''), () => set(null)) }
   if ('zuruecknehmen' in d) { const l = abrL(wen).map(j => [j.id, j.abgerechnet]), set = f => l.forEach(([id, v]) => X.setze('einsaetze', id, { abgerechnet: f(v) })); set(() => null); toast(l.length + (l.length > 1 ? ' Einträge' : ' Eintrag') + ' wieder offen', () => set(v => v)) }
   if ('sync' in d) { await X.abgleich(); toast(syncText()) }
   if ('pw' in d) X.DEMO ? toast('Im Testbetrieb gibt es kein Passwort') : pwDlg();

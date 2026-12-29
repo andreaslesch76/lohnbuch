@@ -3,7 +3,9 @@
 window.Daten = (() => {
   const APP = document.body.dataset.app, C = window.LOHNBUCH || {};
   const url = (C.url || '').replace(/\/+$/, ''), key = C.key || '', DEMO = !(url && key);
-  const SK = 'lohnbuch-sitzung-' + APP, DK = 'lohnbuch-testbetrieb';
+  const SK = 'lohnbuch-sitzung-' + APP, HOF = document.body.dataset.hof || '', DK = 'lohnbuch-testbetrieb' + HOF;
+  /* Test version only: a second farm (body data-hof) with its own data. Both share the partnerships and their machines, the first farm manages them */
+  const DK2 = 'lohnbuch-testbetrieb' + (HOF ? '' : '2'); let fremd = null, gemein = {};
   const leer = () => ({ S: { einsaetze: {}, stamm: {}, notizen: {}, auftraege: {}, mitglieder: {} }, dirty: {}, mark: {}, me: null });
   let D = leer(), sitzung = null, zustand = 'start', abgelehnt = 0, busy = false, nochmal = false, timer, melden = () => {};
   try { sitzung = JSON.parse(localStorage.getItem(SK) || 'null') } catch {}
@@ -23,7 +25,7 @@ window.Daten = (() => {
   };
   const platz = uid => APP + ':' + uid;
   const behalten = () => {
-    if (DEMO) { try { localStorage.setItem(DK, JSON.stringify(D.S)) } catch {} return }
+    if (DEMO) { try { localStorage.setItem(DK, JSON.stringify({ ...D.S, stamm: Object.fromEntries(Object.entries(D.S.stamm).filter(([id]) => !gemein[id])) })) } catch {} return }
     if (sitzung) kv('readwrite', s => s.put(D, platz(sitzung.id))).catch(() => { zustand = 'speicher'; melden() });
   };
 
@@ -114,7 +116,11 @@ window.Daten = (() => {
   addEventListener('online', bald);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && zustand != 'start') bald() });
 
+  function setzeFremd(id, gbrAb) {
+    try { const s = JSON.parse(localStorage.getItem(DK2)), r = s.einsaetze[id]; r.data.gbrAb = gbrAb; r.ts = Math.max(Date.now(), (r.ts || 0) + 1); localStorage.setItem(DK2, JSON.stringify(s)); fremd = s; melden() } catch {}
+  }
   function setze(t, id, felder) {
+    if (t == 'stamm' && gemein[id]) return;
     const alt = D.S[t][id];
     D.S[t][id] = { deleted: false, ...alt, ...felder, id, ts: Math.max(Date.now(), (alt?.ts || 0) + 1) };
     if (!DEMO) D.dirty[t + '/' + id] = 1;
@@ -123,11 +129,15 @@ window.Daten = (() => {
 
   async function laden() {
     if (DEMO) {
-      const lies = () => { try { Object.assign(D.S, JSON.parse(localStorage.getItem(DK) || '{}')) } catch {} };
+      const lies = () => {
+        try { Object.assign(D.S, JSON.parse(localStorage.getItem(DK) || '{}')) } catch {}
+        try { fremd = JSON.parse(localStorage.getItem(DK2)) } catch { fremd = null }
+        if (HOF) { gemein = Object.fromEntries(Object.entries(fremd?.stamm || {}).filter(([id, r]) => id.startsWith('gbr-') || r.data?.gbr?.startsWith?.('gbr-'))); D.S.stamm = { ...D.S.stamm, ...gemein } }
+      };
       lies();
       D.S.mitglieder = { 'test-chef': { user_id: 'test-chef', name: 'Test Chef', rolle: 'chef', aktiv: true }, 'test-ma': { user_id: 'test-ma', name: 'Test Mitarbeiter', rolle: 'ma', aktiv: true }, ...D.S.mitglieder };
       sitzung = { id: 'test-' + APP, email: 'Testbetrieb' }; D.me = D.S.mitglieder[sitzung.id]; zustand = 'test';
-      addEventListener('storage', e => { if (e.key == DK) { lies(); melden() } });
+      addEventListener('storage', e => { if (e.key == DK || e.key == DK2) { lies(); melden() } });
       return melden();
     }
     if (!sitzung) { zustand = 'anmelden'; return melden() }
@@ -139,7 +149,7 @@ window.Daten = (() => {
   }
 
   return {
-    DEMO, laden, setze, abgleich, rpc, rest,
+    DEMO, HOF, gbrChef: !HOF, gemein: id => !!gemein[id], get fremd() { return fremd }, setzeFremd, laden, setze, abgleich, rpc, rest,
     get S() { return D.S }, get me() { return D.me }, get id() { return sitzung?.id }, get email() { return sitzung?.email || '' },
     get zustand() { return zustand }, get offen() { return Object.keys(D.dirty).length },
     beiAenderung(f) { melden = f },

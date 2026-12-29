@@ -1,7 +1,7 @@
 /* Nur in der Testversion: Beispieldaten, Prüfliste und Fehlerbericht. Lädt vor daten.js, damit die Beispieldaten beim ersten Start schon da sind.
    Die Testversion hat keinen Zugang zur Datenbank (config.js ist leer) und rührt die Daten der echten Apps nicht an. */
 {
-const DK = 'lohnbuch-testbetrieb', UK = 'lohnbuch-test-urteil', CHEF = document.body.dataset.app == 'chef', P = window.PRUEFEN;
+const HOF = document.body.dataset.hof || '', DK = 'lohnbuch-testbetrieb', UK = 'lohnbuch-test-urteil', CHEF = document.body.dataset.app == 'chef', P = window.PRUEFEN;
 const lies = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d } catch { return d } };
 const merke = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -20,7 +20,7 @@ const SCHLAEGE = [
   ['k3', 'Lange Wende', 3.22, '', [[54.20004,9.64753],[54.20069,9.64803],[54.20165,9.64528],[54.20059,9.64458],[54.19976,9.64396],[54.19963,9.64415],[54.19991,9.64595],[54.20002,9.6471]], null],
   ['k3', 'Kirchenacker', 3.29, '', [[54.1951,9.63179],[54.19571,9.63279],[54.19774,9.62884],[54.19784,9.62872],[54.19749,9.62849],[54.19644,9.62947],[54.19485,9.63091]], null]
 ];
-function beispiel() {
+function beispiel(h) {
   const S = { stamm: {}, einsaetze: {}, notizen: {}, auftraege: {}, mitglieder: { 'test-ma2': { user_id: 'test-ma2', name: 'Test Aushilfe', rolle: 'ma', aktiv: true } } };
   const p2 = n => String(n).padStart(2, '0'), tag = n => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) };
   const st = (id, art, data) => S.stamm[id] = { id, art, data, deleted: false, ts: 1 };
@@ -28,7 +28,7 @@ function beispiel() {
   SCHLAEGE.forEach(([kundeId, name, ha, notiz, ring, zu], i) => st('sl' + (i + 1), 'schlag', { kundeId, name, ha, notiz, g: [[ring]], zu }));
   st('k1', 'kunde', { name: 'Hof Musterfeld', ort: 'Düsternbrooker Weg 70, 24105 Kiel' /* public building (Landeshaus), so that the link to Google Maps finds something */, tel: '' }); 'Adlerhof,Birkenhof,Buchenhof,Eichenhof,Erlenhof,Fuchsbau,Heidehof,Kastanienhof,Lindenhof,Mühlenhof,Rosenhof,Sonnenhof,Tannenhof,Überlandhof,Wiesenhof,Ziegelhof'.split(',').forEach((name, i) => st('k' + (10 + i), 'kunde', { name, ort: '', tel: '' })); st('k2', 'kunde', { name: 'Hof Beispiel', ort: '', tel: '' }); st('k3', 'kunde', { name: 'Gut Probe', ort: '', tel: '' });
   for (const [id, name, typ] of [['f1', 'Mähdrescher', 'f'], ['f2', 'Fendt 818', 'f'], ['f3', 'Fendt 615', 'f'], ['g1', 'Grubber', 'g'], ['g2', 'Pflug', 'g'], ['g3', 'Kurzscheibenegge', 'g'], ['g4', 'Drainagespüler', 'g'], ['g5', 'Dücker', 'g'], ['g6', 'Güllefass', 'g'], ['g7', 'Kipper', 'g'], ['g8', 'Mulcher', 'g'], ['g9', 'Sämaschine', 'g'], ['g10', 'Walze', 'g']]) st(id, 'maschine', id == 'g10' ? { name, typ } : { name, typ, gbr: '' });
-  st('gbr-t1', 'firma', { name: 'Muster GbR', hoefe: 'Eigener Hof, Hof Beispiel, Gut Probe' }); st('g11', 'maschine', { name: 'Spritze', typ: 'g', gbr: 'gbr-t1' }); st('g12', 'maschine', { name: 'Anhänger', typ: 'g', gbr: 'gbr-t1' }); st('a5', 'arbeit', { name: 'Getreide abfahren', fzId: 'f3', geId: 'g12' });
+  st('gbr-t1', 'firma', { name: 'Muster GbR', hoefe: 'Lohnbetrieb Muster, Lohnbetrieb Nachbar' }); st('g11', 'maschine', { name: 'Spritze', typ: 'g', gbr: 'gbr-t1' }); st('g12', 'maschine', { name: 'Anhänger', typ: 'g', gbr: 'gbr-t1' }); st('a5', 'arbeit', { name: 'Getreide abfahren', fzId: 'f3', geId: 'g12' });
   for (const [id, name, fzId, geId] of [['a1', 'Dreschen', 'f1', ''], ['a2', 'Grubbern', 'f2', 'g1'], ['a3', 'Pflügen', 'f2', 'g2'], ['a4', 'Drainage spülen', 'f3', 'g4']]) st(id, 'arbeit', { name, fzId, geId });
   Object.assign(S.stamm.f1.data, { zst: 1480, zts: Date.now() - 40 * 864e5, wart: [{ was: 'Ölwechsel', alle: 250, art: 'h', bei: 1240 }, { was: 'Hauptuntersuchung', alle: 24, art: 'm', am: tag(-500) }] });
   Object.assign(S.stamm.f2.data, { zst: 3420, zts: Date.now() - 40 * 864e5, wart: [{ was: 'Ölwechsel', alle: 500, art: 'h', bei: 3100 }, { was: 'Abschmieren', alle: 50, art: 'h', bei: 3400 }] });
@@ -37,6 +37,17 @@ function beispiel() {
   let nr = 0;
   const e = (wer, t, von, bis, pause, d, x = {}) => { const id = 'e-t' + ++nr, at = z => new Date(tag(t) + 'T' + z).getTime(); S.einsaetze[id] = { id, user_id: wer, abgerechnet: x.abg || null, deleted: false, ts: 1, data: { ...d, datum: tag(t), von: at(von), bis: at(bis), pauseMs: pause * 6e4, pauseSeit: null, laeuft: false, notiz: '', ...x.data } } };
   const auf = (id, wer, t, zeit, d, notiz = '') => S.auftraege[id] = { id, user_id: wer, deleted: false, ts: 1, data: { ...d, datum: tag(t), zeit, notiz } };
+  if (h) { /* second farm: own people, customers and machines. The machines g11 and g12 belong to the partnership and come from the first farm */
+    const { g11, g12 } = S.stamm; S.stamm = { g11, g12 }; S.mitglieder = { 'test-chef': { user_id: 'test-chef', name: 'Nachbar Chef', rolle: 'chef', aktiv: true }, 'test-ma': { user_id: 'test-ma', name: 'Nachbar Mitarbeiter', rolle: 'ma', aktiv: true } };
+    st('firma', 'firma', { name: 'Lohnbetrieb Nachbar (TEST)' });
+    st('n1', 'kunde', { name: 'Hof Nordlicht', ort: '', tel: '' }); st('n2', 'kunde', { name: 'Gut Südwind', ort: '', tel: '' });
+    st('m1', 'maschine', { name: 'Trecker Nachbar', typ: 'f', gbr: '' }); st('m2', 'maschine', { name: 'Grubber Nachbar', typ: 'g', gbr: '' });
+    for (const [id, name, geId] of [['b1', 'Getreide abfahren', 'g12'], ['b2', 'Spritzen', 'g11'], ['b3', 'Grubbern', 'm2']]) st(id, 'arbeit', { name, fzId: 'm1', geId });
+    e('test-ma', -1, '08:00', '12:00', 0, daten('n1', 'b3', 'Nordkamp', 6)); e('test-ma', -3, '09:00', '13:30', 30, daten('n1', 'b1', 'Nordkamp', null)); e('test-chef', -5, '07:00', '10:00', 0, daten('n2', 'b2', 'Hausfeld', 9.5));
+    e('test-ma', -35, '08:00', '14:00', 0, daten('n2', 'b1', 'Hausfeld', null), { abg: tag(-20), data: { gbrAb: { g12: tag(-15) } } });
+    auf('q-t1', 'test-ma', 0, '09:00', daten('n1', 'b3', 'Nordkamp', 6)); auf('q-t2', 'test-ma', 1, '09:00', daten('n2', 'b1', 'Hausfeld', null));
+    delete S.stamm.g11; delete S.stamm.g12; return S;
+  }
   e('test-ma', -1, '07:30', '12:00', 30, daten('k1', 'a1', 'Mühlenfeld', 12.5)); e('test-ma', -1, '13:00', '16:15', 0, daten('k2', 'a2', 'Am Deich', 8));
   e('test-ma2', -1, '08:00', '14:00', 45, daten('k3', 'a3', 'Lange Wende', 6.4)); e('test-chef', -2, '09:00', '11:30', 0, daten('k1', 'a4', '', null));
   e('test-ma', -3, '07:00', '15:00', 60, daten('k3', 'a1', 'Kirchenacker', 15), { data: { extra: [{ fzId: 'f3', fz: 'Fendt 615', geId: 'g3', ge: 'Kurzscheibenegge', min: 210 }] } });
@@ -64,22 +75,24 @@ function beispiel() {
   return S;
 }
 /* new samples of a later test version are added to existing test data once */
-const STAND = '10', da = lies(DK, null);
+const STAND = '11', da = lies(DK, null); /* always the first farm, the second one needs its partnership */
+if (!lies(DK + '2', null)) merke(DK + '2', beispiel('2')); if (da?.stamm['gbr-t1']?.data?.hoefe == 'Eigener Hof, Hof Beispiel, Gut Probe') da.stamm['gbr-t1'].data.hoefe = 'Lohnbetrieb Muster, Lohnbetrieb Nachbar';
 if (!da) merke(DK, beispiel()); else if (localStorage.getItem('lohnbuch-test-stand') != STAND) { const b = beispiel(); da.stamm = { ...b.stamm, ...da.stamm }; if (da.stamm.k1.data.ort == 'Musterweg 1, Musterdorf') da.stamm.k1.data.ort = b.stamm.k1.data.ort; da.einsaetze = { ...b.einsaetze, ...da.einsaetze }; for (const id of ['f1', 'f2']) if (da.stamm[id].data && !da.stamm[id].data.wart) da.stamm[id].data = { ...b.stamm[id].data, ...da.stamm[id].data }; for (const [id, r] of Object.entries(b.stamm)) if (r.data.gbr === '' && da.stamm[id].data && da.stamm[id].data.gbr == null) da.stamm[id].data.gbr = ''; merke(DK, da) }
 try { localStorage.setItem('lohnbuch-test-stand', STAND) } catch {}
 
 /* ---------- Oberfläche ---------- */
 const css = document.createElement('style');
 css.textContent = `body .top{background:#5b2a86;color:#fff;align-items:center}.top #sync{display:none}#tw{min-height:40px;border-color:#fff;background:none;color:#fff;margin-left:auto}#tw.neu{background:#f4bf2c;color:#1d2114;border-color:#f4bf2c}
-#tdlg{padding:20px 18px}#tdlg h3{margin:22px 0 8px}#tdlg .punkt{border-top:1px solid var(--line);padding:12px 0}#tdlg .punkt .row{margin-top:8px}#tdlg .punkt textarea{margin-top:8px}#tdlg [aria-pressed=true]{background:var(--wheat);border-color:var(--wheat);color:var(--onwheat)}#tdlg [data-u=fehler][aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}#tdlg pre{white-space:pre-wrap;font-size:14px;margin:0}`;
+body[data-hof="2"] .top{background:#0b5563}#tdlg{padding:20px 18px}#tdlg h3{margin:22px 0 8px}#tdlg .punkt{border-top:1px solid var(--line);padding:12px 0}#tdlg .punkt .row{margin-top:8px}#tdlg .punkt textarea{margin-top:8px}#tdlg [aria-pressed=true]{background:var(--wheat);border-color:var(--wheat);color:var(--onwheat)}#tdlg [data-u=fehler][aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}#tdlg pre{white-space:pre-wrap;font-size:14px;margin:0}`;
 document.head.append(css);
 let urteil = lies(UK, {}), knopf, dlg;
 function zeichen() { if (knopf) { knopf.textContent = fehler.length ? 'Prüfen (Fehler)' : 'Prüfen'; knopf.classList.toggle('neu', !!fehler.length || P.punkte.some(p => !urteil[p.id]?.u)) } }
-const bericht = () => ['Lohnbuch ' + P.fassung + ', ' + (CHEF ? 'Chef-App' : 'Mitarbeiter-App') + ', ' + new Date().toLocaleString('de-DE'), 'Gerät: ' + navigator.userAgent, 'Fenster: ' + innerWidth + ' x ' + innerHeight, '',
+const bericht = () => ['Lohnbuch ' + P.fassung + ', ' + (CHEF ? 'Chef-App' : 'Mitarbeiter-App') + ', Betrieb ' + (HOF || 1) + ', ' + new Date().toLocaleString('de-DE'), 'Gerät: ' + navigator.userAgent, 'Fenster: ' + innerWidth + ' x ' + innerHeight, '',
   ...P.punkte.map(p => { const u = urteil[p.id] || {}; return '- ' + p.titel + ': ' + ({ geht: 'geht', fehler: 'FEHLER' }[u.u] || 'nicht geprüft') + (u.t ? ' (' + u.t + ')' : '') }),
   ...(urteil.sonst?.t ? ['', 'Wünsche und Fehler:', urteil.sonst.t] : []), ...(fehler.length ? ['', 'Fehlermeldungen:', ...fehler] : [])].join('\n');
 function zeige() {
   dlg.innerHTML = `<h2>Testversion</h2><p><b>${esc(P.fassung)}</b>. ${esc(P.text)}</p><p class="mute">Alles hier ist erfunden und bleibt auf diesem Gerät. Die echten Stunden sind nicht betroffen.</p>
+  <h3>Betrieb</h3><p>Du bist in Betrieb ${HOF || 1}, ${HOF ? 'dem Nachbarbetrieb. Er darf die GbR-Abrechnung nur ansehen.' : 'er verwaltet die GbR.'}</p><div class="row" style="margin-top:10px"><button type="button" data-tw="hof">Zu Betrieb ${HOF ? 1 : 2} wechseln</button></div>
   <h3>Bitte prüfen</h3>${P.punkte.map(p => { const u = urteil[p.id] || {}; return `<div class="punkt" data-p="${esc(p.id)}"><b>${esc(p.titel)}</b><p class="mute">${esc(p.wie)}</p><div class="row"><button type="button" data-u="geht" aria-pressed="${u.u == 'geht'}">Geht</button><button type="button" data-u="fehler" aria-pressed="${u.u == 'fehler'}">Fehler</button></div><textarea rows="2" aria-label="Was ist passiert?" placeholder="Was ist passiert?"${u.u == 'fehler' ? '' : ' hidden'}>${esc(u.t)}</textarea></div>` }).join('')}
   <div class="punkt" data-p="sonst"><b>Weitere Fehler oder Wünsche</b><textarea rows="3" aria-label="Weitere Fehler oder Wünsche">${esc(urteil.sonst?.t)}</textarea></div>
   ${fehler.length ? `<h3>Fehlermeldungen</h3><pre>${esc(fehler.join('\n'))}</pre>` : ''}
@@ -92,11 +105,12 @@ async function klick(e) {
   if (b.dataset.u) { const alt = urteil[id] || {}; urteil[id] = { ...alt, u: alt.u == b.dataset.u ? '' : b.dataset.u }; merke(UK, urteil); zeichen(); for (const x of b.parentElement.children) x.setAttribute('aria-pressed', x.dataset.u == urteil[id].u); b.closest('[data-p]').querySelector('textarea').hidden = urteil[id].u != 'fehler'; return }
   const w = b.dataset.tw;
   if (w == 'zu') dlg.close();
-  if (w == 'neues') { localStorage.removeItem('lohnbuch-neues-test-' + (CHEF ? 'chef' : 'ma')); location.reload() }
-  if (w == 'wechsel') location.href = CHEF ? 'index.html' : 'chef.html';
+  if (w == 'neues') { localStorage.removeItem('lohnbuch-neues-test-' + (CHEF ? 'chef' : 'ma') + HOF); location.reload() }
+  if (w == 'hof') location.href = (CHEF ? 'chef' : 'index') + (HOF ? '' : '2') + '.html';
+  if (w == 'wechsel') location.href = (CHEF ? 'index' : 'chef') + HOF + '.html';
   if (w == 'neu' || w == 'leer') {
     if (!b.dataset.sicher) { b.dataset.sicher = 1; b.textContent = 'Testdaten ersetzen? Nochmal tippen'; return }
-    merke(DK, w == 'neu' ? beispiel() : { stamm: {}, einsaetze: {}, notizen: {}, auftraege: {}, mitglieder: {} }); for (const u of ['test-chef', 'test-ma']) localStorage.removeItem('lohnbuch-pause-' + u); location.reload();
+    merke(DK + HOF, w == 'neu' ? beispiel(HOF) : { stamm: {}, einsaetze: {}, notizen: {}, auftraege: {}, mitglieder: {} }); for (const u of ['test-chef', 'test-ma']) localStorage.removeItem('lohnbuch-pause-' + u + HOF); location.reload();
   }
   if (w == 'bericht') {
     const t = bericht(); if (navigator.share) try { await navigator.share({ text: t }); return } catch (x) { if (x.name == 'AbortError') return }
@@ -104,7 +118,7 @@ async function klick(e) {
   }
 }
 addEventListener('DOMContentLoaded', () => {
-  document.querySelector('.top h1').textContent += ' ' + P.fassung;
+  document.querySelector('.top h1').textContent += ' ' + P.fassung + (HOF ? ', Betrieb 2' : '');
   knopf = document.createElement('button'); knopf.id = 'tw'; knopf.type = 'button'; document.querySelector('.top').append(knopf); zeichen();
   dlg = document.createElement('dialog'); dlg.id = 'tdlg'; dlg.setAttribute('aria-label', 'Testversion'); document.body.append(dlg);
   knopf.onclick = () => { urteil = lies(UK, {}); zeige(); dlg.showModal(); dlg.scrollTop = 0 }; dlg.addEventListener('click', klick);
