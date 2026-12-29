@@ -20,6 +20,12 @@ Stundenerfassung für Lohnarbeit in der Landwirtschaft. Zwei Apps auf gemeinsame
 - Maschine ohne Fahrer: `extra` am Einsatz und am Auftrag (Kunde fährt selbst). Eigene Stunden für die Abrechnung, nie in Stundensummen und Lohn einrechnen.
 - Titelbild: `stamm` mit der id `titel` (art `firma`), nur für angemeldete Mitglieder sichtbar.
 
+## Testversion (`test/`)
+- Neue Funktionen kommen zuerst nur in `test/`, nie gleich in die echten Apps. Der Nutzer probiert sie dort aus (`test/chef.html`, `test/index.html`, violette Kopfzeile).
+- `test/app.js`, `test/daten.js` und `test/app.css` sind Kopien der echten Dateien mit den Neuerungen. Erst wenn der Nutzer Ja sagt: diese drei nach oben kopieren und die Nummer in `sw.js` erhöhen. Braucht die Neuerung die Datenbank, zuerst die SQL-Datei absprechen und ausführen.
+- Bei jeder Testfassung `test/pruefen.js` anpassen (Fassung, Prüfpunkte mit neuen ids) und die Nummer in `test/sw.js` (`testlohnbuch-N`) erhöhen.
+- `test/config.js` bleibt leer. Die Testversion läuft nur auf dem Gerät, Beispieldaten stehen in `test/test.js` und sind erfunden. Anmeldung, Einladung und Abgleich zwischen Geräten lassen sich dort nicht prüfen, dafür PGlite nehmen.
+
 ## Testen
 - `config.js` mit leerer `url` und `key` startet den Testbetrieb ohne Anmeldung, nur auf dem Gerät. Nicht so veröffentlichen.
 - Zugriffsregeln lassen sich mit PGlite prüfen: `auth.users`, `auth.uid()` und die Rollen `anon` und `authenticated` nachbilden, dann die SQL-Datei ausführen.
