@@ -1,8 +1,12 @@
 /* Was gerade geprüft werden soll. Bei jeder neuen Testfassung anpassen: Fassung hochzählen, Punkte austauschen. */
 window.PRUEFEN = {
-  fassung: 'Test 19',
-  text: 'Neu: Schläge mit Luftbild, Feldgrenzen und Hektar. Die Karte öffnet sich rund um Witzwort.',
+  fassung: 'Test 20',
+  text: 'Neu in der Chef-App: Datensicherung, Auswertung je Maschine, Wartung und Warnung bei doppelter Planung.',
   punkte: [
+    { id: 't20-wartung', titel: 'Wartung', wie: 'Chef-App: In der Übersicht steht beim Mähdrescher eine fällige Wartung, „Erledigt“ antippen. Danach Betrieb, Maschinen, eine Maschine öffnen: Zählerstand eintragen, „+ Wartung“, eigenen Abstand in Stunden oder Monaten wählen und speichern.' },
+    { id: 't20-auswertung', titel: 'Auswertung je Maschine', wie: 'Chef-App: Betrieb, „Auswertung je Maschine“ aufklappen und Jahr oder Monat wählen. Stimmen Stunden, Hektar und Einsätze?' },
+    { id: 't20-doppelt', titel: 'Doppelt verplant', wie: 'Chef-App: Planung, „Auftrag planen“, für „Test Aushilfe“ heute den Fendt 818 wählen und speichern. Die App nennt den anderen Auftrag. „Trotzdem speichern“ geht weiterhin.' },
+    { id: 't20-sicherung', titel: 'Datensicherung', wie: 'Chef-App am PC: Übersicht, „Jetzt sichern“. Die Datei liegt danach bei den Downloads und der Hinweis verschwindet. Unter Betrieb steht das Datum.' },
     { id: 't19-fahrer', titel: 'Spontan mit Fahrer', wie: 'Chef-App: Erfassen, Arbeit und Kunde wählen, „+ Weitere Maschine“, Fahrzeug und als Fahrer „Test Mitarbeiter“ wählen, starten. Die App fragt, ob der Auftrag übertragen werden soll. Danach im selben Browser die Mitarbeiter-App öffnen: Der Auftrag steht unter „Geplant“ und wird dort mit „Starten“ begonnen. Oder oben bei „Fahrer“ gleich den Mitarbeiter wählen.' },
     { id: 't18-maschinen', titel: 'Weitere Maschinen beim Starten', wie: 'Erfassen, unter „Neue Arbeit starten“ oder „Andere Arbeit starten“ auf „+ Maschine ohne Fahrer“ tippen, Fahrzeug und Gerät wählen, Arbeit starten. Oben bei der laufenden Arbeit stehen dann alle Maschinen, nach „Fertig“ sind sie schon eingetragen.' },
     { id: 't17-fahrt', titel: 'Fahrt ohne Anschrift', wie: 'Chef-App: Erfassen, bei „Gut Probe“ auf „Fahrt dorthin“. Die App sagt, dass die Anschrift fehlt. „Anschrift eintragen“ antippen, Straße und Ort eingeben, speichern: Jetzt steht dort „Hof in Google Maps öffnen“.' },
