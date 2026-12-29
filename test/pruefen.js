@@ -1,8 +1,9 @@
 /* Was gerade geprüft werden soll. Bei jeder neuen Testfassung anpassen: Fassung hochzählen, Punkte austauschen. */
 window.PRUEFEN = {
-  fassung: 'Test 26',
+  fassung: 'Test 27',
   text: 'Neu ist ein zweiter Testbetrieb mit eigener Chef- und Mitarbeiter-App. Beide teilen sich nur die GbR-Maschinen. Dazu in der Chef-App: Besitzer je Maschine (eigener Hof oder GbR), getrennte Abrechnung mit der GbR, Datensicherung, Auswertung je Maschine, Wartung und Warnung bei doppelter Planung. In beiden Apps: Füllhilfe.',
   punkte: [
+    { id: 't27-nachtrag', titel: 'Maschinen beim Nachtragen', wie: 'In Betrieb 2 (Chef-App) unter Erfassen „Nachtragen“ und als Arbeit „Getreide abfahren“ wählen: Fahrzeug und Anhänger stehen gleich da. Kunde und Zeiten eintragen und speichern. In Betrieb 1 am PC steht die Nutzung danach unter Abrechnen ganz unten beim Nachbarbetrieb, ohne den Kundennamen.' },
     { id: 't26-hof2', titel: 'Zweiter Betrieb', wie: 'Unter „Prüfen“ auf „Zu Betrieb 2 wechseln“ tippen, die Kopfzeile wird blaugrün. Dort stehen andere Mitarbeiter, Kunden und eigene Maschinen. Die Spritze und der Anhänger der „Muster GbR“ sind in beiden Betrieben da, ändern kann sie nur Betrieb 1.' },
     { id: 't26-gbr', titel: 'GbR-Abrechnung über beide Betriebe', wie: 'Am PC in Betrieb 1 unter Abrechnen ganz unten „Muster GbR, Lohnbetrieb Nachbar“ öffnen und als abgerechnet markieren. Kunden und Fahrer des anderen Betriebs sind nicht zu sehen. Dann zu Betrieb 2 wechseln: Dort ist die Nutzung jetzt rot und lässt sich nur ansehen.' },
     { id: 't26-plan', titel: 'GbR-Maschine doppelt verplant', wie: 'Betrieb 2 hat den Anhänger für den Tag nach dem ersten Öffnen eingeplant. In Betrieb 1 unter Planung für denselben Tag einen Auftrag mit dem Anhänger anlegen: Die App warnt. Unten auf der Seite steht, welcher Hof welche GbR-Maschine braucht.' },

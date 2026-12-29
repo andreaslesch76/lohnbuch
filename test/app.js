@@ -84,7 +84,7 @@ function gbrHinweis(l) {
 function gbrAbr() {
   if (!amPC() || !gbrs().length) return '';
   const lose = [...new Set(done().filter(j => j.datum.startsWith(gzeit())).flatMap(mids))].filter(id => X.S.stamm[id] && !X.S.stamm[id].deleted && besitz(X.S.stamm[id].data) == 'Noch nicht zugeordnet').map(id => sname(id));
-  return `<h2 style="margin-top:40px">${X.gbrChef ? 'Mit der GbR abrechnen' : 'GbR-Abrechnung ansehen'}</h2><p class="mute" style="margin:6px 0 14px">${X.gbrChef ? 'Nutzung der GbR-Maschinen, getrennt von der Rechnung an den Kunden.' : 'Die Nutzung der GbR-Maschinen rechnet der Geschäftsführer der GbR ab. Du siehst hier alles, kannst aber nichts ändern.'}</p><label style="max-width:340px;margin-bottom:18px">Zeitraum<select id="gbr-z">${[['m', monat(amon)], ['j', 'Jahr ' + amon.slice(0, 4)], ['a', 'Gesamte Zeit']].map(([w, t]) => `<option value="${w}"${w == gz ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` +
+  return `<h2 style="margin-top:40px">${X.gbrChef ? 'Mit der GbR abrechnen' : 'GbR-Abrechnung ansehen'}</h2><p class="mute" style="margin:6px 0 14px">${X.gbrChef ? 'Nutzung der GbR-Maschinen, getrennt von der Rechnung an den Kunden.' : 'Die Nutzung der GbR-Maschinen rechnet der Geschäftsführer der GbR ab. Du siehst hier alles, kannst aber nichts ändern.'}${X.fremd ? ' Vom anderen Hof erscheinen nur Einsätze mit einer GbR-Maschine, ohne Kunde und Fahrer.' : ''}</p><label style="max-width:340px;margin-bottom:18px">Zeitraum<select id="gbr-z">${[['m', monat(amon)], ['j', 'Jahr ' + amon.slice(0, 4)], ['a', 'Gesamte Zeit']].map(([w, t]) => `<option value="${w}"${w == gz ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` +
     (lose.length ? `<p class="miss" style="margin-bottom:14px">Noch keinem Besitzer zugeordnet: ${esc(lose.join(', '))}. Das änderst du unter Betrieb bei der Maschine.</p>` : '') +
     gbrs().flatMap(g => X.fremd ? [[g, g.id, hofE()], [g, g.id + '|f', hofF()]] : [[g, g.id, '']]).map(([g, id, hof]) => {
       const k = 'gbr:' + id, l = gbrL(id), ab = l.filter(n => n.ab), auf = wen == k, fertig = l.length && ab.length == l.length;
@@ -577,6 +577,7 @@ $('login').addEventListener('submit', async e => {
 const NEUES = [
   { nr: 11, datum: '2026-12-29', punkte: [
     { t: 'Füllhilfe', x: 'Unter Erfassen rechnet die Füllhilfe aus Fläche, Menge je Hektar und Fassgröße aus, wie viele Füllungen du brauchst und was in die letzte kommt.' },
+    { t: 'Maschinen beim Nachtragen', x: 'Wählst du beim Nachtragen eine Arbeit, trägt die App das übliche Fahrzeug und Gerät gleich mit ein.' },
     { t: 'Wem gehört die Maschine?', x: 'Bei jeder Maschine wählst du unter „Gehört“ den eigenen Hof oder eine GbR. Die GbR mit ihren Höfen legst du unter Betrieb an.', nur: 'chef' },
     { t: 'Mit der GbR abrechnen', x: 'Der Kunde bekommt weiter eine Rechnung über den ganzen Einsatz. Lief eine GbR-Maschine mit, erinnert dich die App, die Nutzung extra mit der GbR abzurechnen. Unter Abrechnen stehen unten die Nutzungen je GbR, mit eigenem Haken, eigener PDF und einem Bericht für die anderen Teilhaber. Das alles gibt es nur am PC.', nur: 'chef' },
     { t: 'Datensicherung', x: 'Unter Betrieb speicherst du am PC alle Daten als Datei. Hast du am PC etwas geändert oder abgerechnet, fragt die App danach, ob du sichern möchtest. Die Übersicht erinnert dich zusätzlich einmal im Monat. Fehlt einmal etwas, holst du es aus der Datei zurück.', nur: 'chef' },
@@ -822,6 +823,12 @@ $('form').addEventListener('submit', async e => {
     if (kind == 'pw') { if (v['w-1'].length < 8) throw Error('Das Passwort braucht mindestens 8 Zeichen.'); if (v['w-1'] != v['w-2']) throw Error('Die beiden Passwörter sind nicht gleich.'); await X.passwort(v['w-1']) }
     $('dlg').close(); toast('Gespeichert');
   } catch (x) { say(x.message) }
+});
+/* choosing the work fills in its usual machines, but never replaces one that was picked by hand */
+$('form').addEventListener('change', e => {
+  const [, a] = e.target.id.match(/^([ja])-arbeit$/) || []; if (!a) return;
+  const alt = X.S.stamm[D.arb ?? (D.j || D.p)?.arbeitId]?.data || {}, neu = X.S.stamm[e.target.value]?.data || {}; D.arb = e.target.value;
+  for (const [feld, k] of [['fz', 'fzId'], ['ge', 'geId']]) { const s = $(a + '-' + feld), w = neu[k] || ''; if ((!s.value || s.value == alt[k]) && [...s.options].some(x => x.value == w)) s.value = w }
 });
 $('form').addEventListener('change', e => { if (e.target.id == 'x-gbr') { $('x-gneu').hidden = e.target.value != 'neu'; if (e.target.value == 'neu') $('x-gname').focus() } if (e.target.className == 'w-art') { const r = e.target.closest('.xr'), m = e.target.value == 'm'; r.querySelector('.w-bei').parentElement.hidden = m; r.querySelector('.w-am').parentElement.hidden = !m } });
 $('form').addEventListener('input', e => { if (D?.warn) { D.warn = ''; $('form').querySelector('[type=submit]').textContent = 'Speichern'; $('d-err').textContent = '' } if (/^[ja]-arbeit$/.test(e.target.id)) { const w = X.S.stamm[e.target.value]?.data, a = e.target.id[0]; if (w) { $(a + '-fz').value = live(w.fzId, 'maschine'); $(a + '-ge').value = live(w.geId, 'maschine') } } calc(); schlagFeld('j'); schlagFeld('a') });
