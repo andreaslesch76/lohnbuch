@@ -95,6 +95,26 @@ function readWart(alt) {
   return n;
 }
 
+/* ---------- Füllhilfe: rechnet nur, speichert keine Einsätze ---------- */
+const FK = 'lohnbuch-fuellhilfe';
+function fuellAuf() {
+  let g = {}; try { g = JSON.parse(localStorage.getItem(FK)) || {} } catch {}
+  const ha = $('s-ha').value.trim() || show(active()?.flaeche ?? null), e = g.e == 'm³' ? 'm³' : 'l';
+  open({ kind: 'fuell' }, `<h2>Füllhilfe</h2><div class="two">${f('g-ha', 'Fläche in ha', ha, 'inputmode="decimal" placeholder="z. B. 12,5"')}<label>Einheit<select id="g-e"><option value="l">Liter</option><option value="m³"${e == 'm³' ? ' selected' : ''}>Kubikmeter</option></select></label>${f('g-m', 'Menge je Hektar', g.m, 'inputmode="decimal" placeholder="z. B. 200"')}${f('g-f', 'Größe von Fass oder Tank', g.f, 'inputmode="decimal" placeholder="z. B. 3000"')}${f('g-r', 'Noch im Fass (freiwillig)', '', 'inputmode="decimal"')}${f('g-d', 'Mittel je Hektar (freiwillig)', '', 'inputmode="decimal" placeholder="z. B. 1,5"')}</div><div id="g-erg" role="status" style="margin-top:16px"></div><p class="err" id="d-err" role="alert"></p><div class="foot row"><button type="button" data-close>Schließen</button></div>`);
+}
+function fuellRechne() {
+  const v = i => $('g-' + i).value, e = v('e'), ha = num(v('ha')), m = stunden(v('m')), fass = stunden(v('f')), rest = stunden(v('r')), mit = num(v('d')), aus = $('g-erg'), z = n => nf(n, 0, e == 'l' ? 0 : 1) + ' ' + e, w = n => nf(n, 0, 2);
+  $('d-err').textContent = [ha, m, fass, rest, mit].some(Number.isNaN) ? 'Bitte nur Zahlen eingeben, zum Beispiel 4,5.' : '';
+  try { localStorage.setItem(FK, JSON.stringify({ e, m: v('m'), f: v('f') })) } catch {}
+  if (!(ha > 0 && m > 0 && fass > 0) || Number.isNaN(rest) || Number.isNaN(mit)) return aus.innerHTML = '<p class="mute">Trag Fläche, Menge je Hektar und Größe ein, dann rechnet die App.</p>';
+  const ges = ha * m, neu = Math.max(0, ges - (rest || 0)), n = Math.ceil(neu / fass - 1e-9), letzte = neu - (n - 1) * fass, voll = n > 1 && letzte > fass - 1e-6 ? n : n - 1;
+  const zeile = (t, r, u = '') => `<div class="item"><b>${t}</b><b class="r">${r}</b>${u ? `<span class="mute full">${u}</span>` : ''}</div>`, mittel = x => mit ? 'Mittel dazu: ' + w(x / m * mit) : '';
+  aus.innerHTML = zeile('Gesamt', z(ges), mit ? 'Mittel für die ganze Fläche: ' + w(ha * mit) : '') + (!n ? zeile('Füllungen', 'keine', 'Was noch im Fass ist, reicht.') :
+    zeile('Füllungen', n, rest ? 'Neu gebraucht werden ' + z(neu) + '.' : '') + (voll > 0 ? zeile(voll == 1 ? '1 volle Füllung' : voll + ' volle Füllungen', z(fass), [`Reicht je für ${w(fass / m)} ha`, mittel(fass)].filter(Boolean).join('. ')) : '') +
+    (voll < n ? zeile(n == 1 ? 'Einfüllen' : 'Letzte Füllung', z(letzte), [`Reicht für ${w(letzte / m)} ha`, mittel(letzte)].filter(Boolean).join('. ')) : '') +
+    (voll > 0 && voll < n ? zeile('Oder gleichmäßig', n + ' mal ' + z(neu / n), mittel(neu / n)) : ''));
+}
+
 /* ---------- Datensicherung ---------- */
 const SICH = ['stamm', 'einsaetze', 'auftraege', 'notizen'];
 const letzteS = () => { const d = X.S.stamm.sicherung?.data?.am; return /^\d{4}-\d\d-\d\d$/.test(d) ? d : '' };
@@ -172,7 +192,7 @@ const SEITEN = {
   <label>Schlag<input id="s-schlag" autocomplete="off" placeholder="z. B. Mühlenfeld"></label><label>Fläche in ha<input id="s-ha" inputmode="decimal" autocomplete="off" placeholder="z. B. 4,5"></label>
   <div class="full"><div id="s-list"></div><button type="button" data-sneu>${CHEF ? '+ Weitere Maschine' : '+ Maschine ohne Fahrer'}</button><p class="mute small" style="margin-top:6px">${CHEF ? 'Mit Fahrer: Der Mitarbeiter bekommt den Auftrag in seine App und startet selbst. Ohne Fahrer, zum Beispiel wenn der Kunde fährt, zählt nur die Maschine, kein Lohn.' : 'Zum Beispiel, wenn der Kunde sie selbst fährt. Es zählt nur die Maschine, kein Lohn.'}</p></div>
   <label class="full">Beginn (leer = jetzt)<input id="s-von" type="time" autocomplete="off"></label></div>
-  <p class="err" id="s-err" role="alert"></p><p id="s-ok" role="status"></p><div class="row go"><button class="red" id="b-start">Arbeit starten</button><button data-nach>Nachtragen</button></div></div>`,
+  <p class="err" id="s-err" role="alert"></p><p id="s-ok" role="status"></p><div class="row go"><button class="red" id="b-start">Arbeit starten</button><button data-nach>Nachtragen</button><button data-fuell>Füllhilfe</button></div></div>`,
   std: `<div class="wrap"><div class="month"><button id="m-prev" aria-label="Vorheriger Monat">‹</button><h2 id="m-name"></h2><button id="m-next" aria-label="Nächster Monat">›</button></div>
   <div class="stats" id="m-stats"></div>${CHEF ? '<label>Mitarbeiter<select id="m-ma"></select></label><div id="lohn"></div>' : ''}
   <div class="row go"><button data-nach>Eintrag nachtragen</button><button id="b-mpdf">PDF erstellen</button><button id="b-mcsv">CSV für Excel</button></div><div id="list"></div></div>`,
@@ -472,6 +492,7 @@ $('login').addEventListener('submit', async e => {
    Newest first. nr = number in sw.js, nur: 'chef' or 'ma' for lines of one app. Shown once after an update, later under "Was ist neu?" */
 const NEUES = [
   { nr: 11, datum: '2026-12-29', punkte: [
+    { t: 'Füllhilfe', x: 'Unter Erfassen rechnet die Füllhilfe aus Fläche, Menge je Hektar und Fassgröße aus, wie viele Füllungen du brauchst und was in die letzte kommt.' },
     { t: 'Datensicherung', x: 'Unter Betrieb speicherst du am PC alle Daten als Datei. Die Übersicht erinnert dich einmal im Monat. Fehlt einmal etwas, holst du es aus der Datei zurück.', nur: 'chef' },
     { t: 'Auswertung je Maschine', x: 'Unter Betrieb siehst du Stunden, Hektar und Einsätze jeder Maschine, für einen Monat oder das ganze Jahr.', nur: 'chef' },
     { t: 'Wartung', x: 'Bei jeder Maschine legst du eigene Abstände fest, nach Betriebsstunden oder Monaten, auch mehrere. Was fällig wird, steht in der Übersicht.', nur: 'chef' },
@@ -594,7 +615,7 @@ function readJob() {
   if ('j-abg' in v) n.abgerechnet = v['j-abg'] ? j.abgerechnet || day() : '';
   return n;
 }
-function calc() { const c = $('j-calc'); if (!c) return; try { const n = readJob(); c.textContent = 'Arbeitszeit: ' + md(mins(n)) + ' h (' + dez(mins(n)) + ' Stunden)' } catch { c.textContent = 'Die Arbeitszeit erscheint, sobald Beginn und Ende stimmen.' } }
+function calc() { if ($('g-ha')) return fuellRechne(); const c = $('j-calc'); if (!c) return; try { const n = readJob(); c.textContent = 'Arbeitszeit: ' + md(mins(n)) + ' h (' + dez(mins(n)) + ' Stunden)' } catch { c.textContent = 'Die Arbeitszeit erscheint, sobald Beginn und Ende stimmen.' } }
 const ART = { kunde: 'Kunde', maschine: 'Maschine', arbeit: 'Arbeit', schlag: 'Schlag' };
 function openSt(art, id, wahl, typ = 'f') {
   const r = id ? X.S.stamm[id].data : {}, neu = { kunde: 'Neuer Kunde', maschine: 'Neue Maschine', arbeit: 'Neue Arbeit', schlag: 'Neuer Schlag' }[art];
@@ -827,6 +848,7 @@ document.addEventListener('click', async e => {
   if (d.ajahr) { const y = +amon.slice(0, 4) + +d.ajahr + '', x = done().find(j => j.datum.startsWith(y)); amon = x ? x.datum.slice(0, 7) : y + amon.slice(4); wen = null; render() }
   if ('pdf' in d) pdf('Lohnarbeiten für ' + kname(rechL(wen)[0]) + ', ' + monat(amon), rechL(wen), j => j.arbeit);
   if ('copy' in d) copy(text(rechL(wen))); if ('csv' in d) csv(rechL(wen), 'Lohnarbeit ' + kname(rechL(wen)[0]) + ' ' + amon);
+  if ('fuell' in d) fuellAuf();
   if ('sichern' in d) { b.disabled = true; try { await sichern() } finally { b.disabled = false } }
   if (d.wfertig) { const alt = X.S.stamm[d.wfertig].data, m = { ...alt, id: d.wfertig }, w = alt.wart[+d.wi]; X.setze('stamm', d.wfertig, { data: { ...alt, wart: alt.wart.map((x, i) => i != +d.wi ? x : x.art == 'm' ? { ...x, am: day() } : { ...x, bei: zaehler(m) }) } }); toast(w.was + ' erledigt', () => X.setze('stamm', d.wfertig, { data: { ...X.S.stamm[d.wfertig].data, wart: alt.wart } })) }
   if ('mark' in d) { const l = openL(wen).map(j => j.id), set = v => l.forEach(id => X.setze('einsaetze', id, { abgerechnet: v })); set(day()); toast(l.length + (l.length > 1 ? ' Einträge' : ' Eintrag') + ' abgerechnet', () => set(null)) }

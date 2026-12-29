@@ -1,8 +1,9 @@
 /* Was gerade geprüft werden soll. Bei jeder neuen Testfassung anpassen: Fassung hochzählen, Punkte austauschen. */
 window.PRUEFEN = {
-  fassung: 'Test 21',
-  text: 'Neu in der Chef-App: Datensicherung, Auswertung je Maschine, Wartung und Warnung bei doppelter Planung.',
+  fassung: 'Test 22',
+  text: 'Neu in der Chef-App: Datensicherung, Auswertung je Maschine, Wartung und Warnung bei doppelter Planung. In beiden Apps: Füllhilfe.',
   punkte: [
+    { id: 't22-fuellhilfe', titel: 'Füllhilfe', wie: 'Beide Apps: Erfassen, ganz unten „Füllhilfe“. Zum Beispiel 12,5 ha, 200 Liter je Hektar, 1.000 Liter Tank: Das ergibt 2 volle Füllungen und eine letzte mit 500 Litern. Bitte auch mit einem echten Beispiel nachrechnen.' },
     { id: 't21-titelbild', titel: 'Titelbild', wie: 'Chef-App: Unter Betrieb steht kein Titelbild mehr. Unter Erfassen ist am Bild unten rechts eine kleine Kamera, dort lässt sich das Foto ändern oder entfernen.' },
     { id: 't20-wartung', titel: 'Wartung', wie: 'Chef-App: In der Übersicht steht beim Mähdrescher eine fällige Wartung, „Erledigt“ antippen. Danach Betrieb, Maschinen, eine Maschine öffnen: Zählerstand eintragen, „+ Wartung“, eigenen Abstand in Stunden oder Monaten wählen und speichern.' },
     { id: 't20-auswertung', titel: 'Auswertung je Maschine', wie: 'Chef-App: Betrieb, „Auswertung je Maschine“ aufklappen und Jahr oder Monat wählen. Stimmen Stunden, Hektar und Einsätze?' },
