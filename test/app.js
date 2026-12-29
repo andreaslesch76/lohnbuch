@@ -114,7 +114,8 @@ const SEITEN = {
   <div class="block"><h2>Titelbild</h2><p class="mute" style="margin:8px 0 12px">Ein Foto anstelle des gezeichneten Mähdreschers. Es erscheint auch bei allen Mitarbeitern.</p><label>Foto auswählen<input id="i-bild" type="file" accept="image/*"></label><div class="row" style="margin-top:12px"><button id="b-bildweg">Zeichnung wieder anzeigen</button></div></div>
   <div class="block" data-konto></div></div>`
 };
-$('root').innerHTML = `<header class="top"><h1>${CHEF ? 'Lohnbuch Chef' : 'Lohnbuch'}</h1><span id="sync" role="status"></span></header>
+const FASSUNG = 9; /* installed version, same number as in sw.js of the real apps */
+$('root').innerHTML = `<header class="top"><h1>${CHEF ? 'Lohnbuch Chef' : 'Lohnbuch'}</h1><p class="stand"><span id="sync" role="status"></span> <span class="fassung" title="Installierte Fassung">v${FASSUNG}</span></p></header>
 <main id="login" hidden><div class="wrap schmal"></div></main>
 <div id="app" hidden>${TABS.map(([t]) => `<section id="t-${t}" hidden>${SEITEN[t]}</section>`).join('')}
 <nav aria-label="Bereiche"><div style="--n:${TABS.length}">${TABS.map(([t, n]) => `<button data-t="${t}"><svg viewBox="0 0 24 24">${IC[t]}</svg>${n}</button>`).join('')}</div></nav></div>
@@ -359,7 +360,8 @@ const NEUES = [
     { t: 'Auswahllisten', x: 'Kunde, Arbeit, Fahrzeug und Gerät wählst du unter Erfassen aus einer Liste. Mit einem Anfangsbuchstaben oder der Suche findest du schnell das Richtige.' },
     { t: 'Neuer Kunde', x: 'In der Kundenliste den Namen eintippen und auf „neu eintragen“ tippen.' },
     { t: 'Neues anlegen', x: 'Neue Arbeiten, Fahrzeuge und Geräte legst du unter Erfassen direkt in der Liste an, ganz unten.', nur: 'chef' },
-    { t: 'Neue Fassungen', x: 'Die App lädt Änderungen jetzt von selbst.' }] },
+    { t: 'Neue Fassungen', x: 'Die App lädt Änderungen jetzt von selbst. Oben rechts steht, welche Fassung installiert ist.' },
+    { t: 'Aktualisieren', x: 'Der Reiter, der gerade offen ist, bleibt offen.' }] },
   { nr: 7, datum: '2026-12-28', punkte: [
     { t: 'Planung', x: 'Aufträge mit Fahrer, Tag, Kunde, Arbeit und Maschine vorausplanen.', nur: 'chef' },
     { t: 'Aufträge starten', x: 'Geplante Aufträge stehen unter Erfassen. „Starten“ oder „Fahrt dorthin“ antippen. Die Reihenfolge ist frei, Unfertiges lässt sich später weiterführen.' },

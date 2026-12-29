@@ -1,8 +1,9 @@
 /* Was gerade geprüft werden soll. Bei jeder neuen Testfassung anpassen: Fassung hochzählen, Punkte austauschen. */
 window.PRUEFEN = {
-  fassung: 'Test 7',
+  fassung: 'Test 8',
   text: 'Neu: Schläge mit Luftbild, Feldgrenzen und Hektar. Die Karte öffnet sich rund um Witzwort.',
   punkte: [
+    { id: 't8-fassung', titel: 'Fassung', wie: 'Oben rechts neben „Alles übertragen“ steht klein die Fassung, hier „v9“. So siehst du später in den echten Apps, ob ein Handy schon die neue hat.' },
     { id: 't7-reiter', titel: 'Aktualisieren', wie: 'Einen anderen Reiter öffnen, zum Beispiel Planung, und die Seite aktualisieren. Der Reiter bleibt offen. Nach einem ganz neuen Start beginnt die App wieder vorn.' },
     { id: 't7-start', titel: 'Startausschnitt', wie: 'Chef-App: Betrieb, „Neuer Schlag“, „Feld auf der Karte wählen“. Die Karte zeigt etwa 15 km rund um Witzwort. Passt der Ausschnitt?' },
     { id: 't6-antippen', titel: 'Schlag anlegen', wie: 'Chef-App: Betrieb, Schläge, „Neuer Schlag“. Name und Kunde eintragen, dann „Feld auf der Karte wählen“, Ort suchen und das Feld antippen.' },
