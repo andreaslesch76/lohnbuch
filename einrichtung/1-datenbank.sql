@@ -33,14 +33,17 @@ revoke all on function private.rolle() from public;
 grant execute on function private.rolle() to authenticated;
 
 -- ---------- Daten ----------
-create table if not exists public.stamm (          -- Kunden, Maschinen, Arbeiten, Firma
+create table if not exists public.stamm (          -- Kunden, Maschinen, Arbeiten, Firma, Schläge
   id         text primary key,
-  art        text not null check (art in ('kunde', 'maschine', 'arbeit', 'firma')),
+  art        text not null,
   data       jsonb not null default '{}',
   deleted    boolean not null default false,
   ts         bigint not null,
   updated_at timestamptz not null default now()
 );
+-- eigene Zeilen, damit eine ältere Datenbank beim erneuten Ausführen mitwächst
+alter table public.stamm drop constraint if exists stamm_art_check;
+alter table public.stamm add constraint stamm_art_check check (art in ('kunde', 'maschine', 'arbeit', 'firma', 'schlag'));
 create table if not exists public.einsaetze (
   id         text primary key,
   user_id    uuid not null references public.mitglieder(user_id),
