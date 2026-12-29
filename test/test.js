@@ -18,8 +18,8 @@ function beispiel() {
   const p2 = n => String(n).padStart(2, '0'), tag = n => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) };
   const st = (id, art, data) => S.stamm[id] = { id, art, data, deleted: false, ts: 1 };
   st('firma', 'firma', { name: 'Lohnbetrieb Muster (TEST)' });
-  st('k1', 'kunde', { name: 'Hof Musterfeld', ort: 'Musterweg 1, Musterdorf', tel: '' }); st('k2', 'kunde', { name: 'Hof Beispiel', ort: '', tel: '' }); st('k3', 'kunde', { name: 'Gut Probe', ort: '', tel: '' });
-  for (const [id, name, typ] of [['f1', 'Mähdrescher', 'f'], ['f2', 'Fendt 818', 'f'], ['f3', 'Fendt 615', 'f'], ['g1', 'Grubber', 'g'], ['g2', 'Pflug', 'g'], ['g3', 'Kurzscheibenegge', 'g'], ['g4', 'Drainagespüler', 'g']]) st(id, 'maschine', { name, typ });
+  st('k1', 'kunde', { name: 'Hof Musterfeld', ort: 'Musterweg 1, Musterdorf', tel: '' }); 'Adlerhof,Birkenhof,Buchenhof,Eichenhof,Erlenhof,Fuchsbau,Heidehof,Kastanienhof,Lindenhof,Mühlenhof,Rosenhof,Sonnenhof,Tannenhof,Überlandhof,Wiesenhof,Ziegelhof'.split(',').forEach((name, i) => st('k' + (10 + i), 'kunde', { name, ort: '', tel: '' })); st('k2', 'kunde', { name: 'Hof Beispiel', ort: '', tel: '' }); st('k3', 'kunde', { name: 'Gut Probe', ort: '', tel: '' });
+  for (const [id, name, typ] of [['f1', 'Mähdrescher', 'f'], ['f2', 'Fendt 818', 'f'], ['f3', 'Fendt 615', 'f'], ['g1', 'Grubber', 'g'], ['g2', 'Pflug', 'g'], ['g3', 'Kurzscheibenegge', 'g'], ['g4', 'Drainagespüler', 'g'], ['g5', 'Dücker', 'g'], ['g6', 'Güllefass', 'g'], ['g7', 'Kipper', 'g'], ['g8', 'Mulcher', 'g'], ['g9', 'Sämaschine', 'g'], ['g10', 'Walze', 'g']]) st(id, 'maschine', { name, typ });
   for (const [id, name, fzId, geId] of [['a1', 'Dreschen', 'f1', ''], ['a2', 'Grubbern', 'f2', 'g1'], ['a3', 'Pflügen', 'f2', 'g2'], ['a4', 'Drainage spülen', 'f3', 'g4']]) st(id, 'arbeit', { name, fzId, geId });
   const n = id => S.stamm[id]?.data.name || '';
   const daten = (k, a, schlag, flaeche) => { const { fzId, geId } = S.stamm[a].data; return { kundeId: k, kunde: n(k), arbeitId: a, arbeit: n(a), fzId, fahrzeug: n(fzId), geId, geraet: n(geId), schlag, flaeche } };
@@ -34,7 +34,10 @@ function beispiel() {
   S.notizen['n-t1'] = { id: 'n-t1', user_id: 'test-ma', text: 'Messer am Schneidwerk wechseln', erledigt: false, deleted: false, ts: Date.now() };
   return S;
 }
-if (!localStorage.getItem(DK)) merke(DK, beispiel());
+/* new samples of a later test version are added to existing test data once */
+const STAND = '4', da = lies(DK, null);
+if (!da) merke(DK, beispiel()); else if (localStorage.getItem('lohnbuch-test-stand') != STAND) { da.stamm = { ...beispiel().stamm, ...da.stamm }; merke(DK, da) }
+try { localStorage.setItem('lohnbuch-test-stand', STAND) } catch {}
 
 /* ---------- Oberfläche ---------- */
 const css = document.createElement('style');
