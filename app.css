@@ -32,7 +32,12 @@ a{color:inherit;font-weight:600;display:inline-block;padding:8px 0}
 @keyframes s{to{transform:rotate(360deg)}}@keyframes b{to{transform:translateY(-1px)}}
 @media(prefers-reduced-motion:reduce){.on .spin,.on .bob{animation:none}}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}.chips button{padding:8px 14px;font-weight:500}.chips button[aria-pressed=true]{background:var(--wheat);border-color:var(--wheat);color:var(--onwheat);font-weight:600}
-.chips+.two{margin-top:22px}
+.wahl{margin-top:16px}
+input[data-pick]{cursor:pointer;padding-right:36px;text-overflow:ellipsis;background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(-45deg,transparent 50%,var(--mute) 50%);background-size:7px 7px;background-repeat:no-repeat;background-position:right 19px center,right 12px center}
+#pick[open]{display:flex;flex-direction:column;height:min(680px,90dvh);padding:16px 18px;overflow:hidden}#pick h2{margin:0;outline:none}#pick .head{margin-bottom:12px}#pick>*{flex:none}
+#q-abc{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#q-abc button{min-width:42px;min-height:42px;padding:0}
+#pick #q-list{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;margin-top:10px;position:relative}#q-list .item{min-height:52px;padding:10px 8px}#q-list .day{margin:14px 0 2px}#q-list .day:first-child{margin-top:4px}#q-list [aria-current]{background:var(--wheat);color:var(--onwheat)}
+#q-neu{margin-top:10px;min-height:52px;overflow-wrap:anywhere}
 .go{margin-top:18px}.go button{flex:1 1 150px;min-height:52px}
 .err{color:var(--warn);font-weight:600;margin-top:10px}.err:empty{display:none}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--wheat);color:var(--onwheat);border-radius:10px;margin:16px 0;padding:14px 16px;gap:10px}.stats b{display:block;font-size:clamp(23px,6.5vw,34px);line-height:1.1}.stats span{font-size:14px}

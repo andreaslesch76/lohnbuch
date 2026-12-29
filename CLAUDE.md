@@ -18,6 +18,8 @@ Stundenerfassung für Lohnarbeit in der Landwirtschaft. Zwei Apps auf gemeinsame
 - PC-Ansicht: nur Chef-App ab 1080 px Breite (letzter Block in `app.css`, `tabelle()` in `app.js`). Das Handy darf sich dadurch nicht ändern.
 - Planung: `auftraege` schreibt nur der Chef. Ein Auftrag gilt als gestartet, sobald ein Einsatz seine id als `auftragId` trägt. Trägt der letzte Einsatz `weiter`, bleibt er offen. Der Fahrer darf jede Reihenfolge wählen. Fahrzeit ist ein eigener Einsatz mit `fahrtZu`. Die Pause zwischen zwei Arbeiten steht nur auf dem Gerät.
 - Maschine ohne Fahrer: `extra` am Einsatz und am Auftrag (Kunde fährt selbst). Eigene Stunden für die Abrechnung, nie in Stundensummen und Lohn einrechnen.
+- Neue Fassungen: Steigt die Nummer in `sw.js`, laden sich offene Apps selbst neu, aber nie bei offenem Fenster oder halb ausgefülltem Feld (Ende von `app.js`).
+- Auswahllisten: Felder mit `data-pick` öffnen den Dialog `pick` (Suche, Anfangsbuchstaben, neu eintragen).
 - Titelbild: `stamm` mit der id `titel` (art `firma`), nur für angemeldete Mitglieder sichtbar.
 
 ## Testversion (`test/`)
