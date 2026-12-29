@@ -145,8 +145,8 @@ function item(j, mitKunde = true) {
 /* PC view of the chef app: lists of work become tables, see also the wide rules in app.css */
 const BREIT = matchMedia('(min-width:1080px)'), breit = () => CHEF && BREIT.matches;
 BREIT.addEventListener('change', () => render());
-function tabelle(l, { kunde = true, person = true } = {}) {
-  return `<div class="tab"><table><thead><tr><th>Datum</th>${person ? '<th>Mitarbeiter</th>' : ''}${kunde ? '<th>Kunde</th>' : ''}<th>Arbeit</th><th>Maschine</th><th>Schlag</th><th class="r">ha</th><th>Zeit</th><th class="r">Pause</th><th class="r">Stunden</th>${kunde ? '<th>Abgerechnet</th>' : ''}</tr></thead><tbody>${l.map(j => `<tr${j.abgerechnet ? ' class="abger"' : ''} data-job="${esc(j.id)}"><td><button data-job="${esc(j.id)}" aria-label="Eintrag vom ${dDate(j.datum)} ändern">${dDate(j.datum)}</button></td>${person ? `<td>${esc(wer(j.user_id))}</td>` : ''}${kunde ? `<td>${esc(kname(j))}</td>` : ''}<td>${esc(j.arbeit)}${j.notiz ? `<span class="mute">${esc(j.notiz)}</span>` : ''}</td><td>${esc(mtxt(j))}${j.extra?.length ? `<span class="mute">${esc(xtxt(j))}</span>` : ''}</td><td>${esc(j.schlag)}</td><td class="r">${j.flaeche != null ? nf(j.flaeche) : ''}</td><td class="z">${hm(j.von)} bis ${hm(j.bis)}</td><td class="r z">${pmin(j) ? pmin(j) + ' min' : ''}</td><td class="r"><b>${md(mins(j))}</b></td>${kunde ? `<td>${j.abgerechnet ? dDate(j.abgerechnet) : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+function tabelle(l, { kunde = true, person = true, abg = kunde } = {}) {
+  return `<div class="tab"><table><thead><tr><th>Datum</th>${person ? '<th>Mitarbeiter</th>' : ''}${kunde ? '<th>Kunde</th>' : ''}<th>Arbeit</th><th>Maschine</th><th>Schlag</th><th class="r">ha</th><th>Zeit</th><th class="r">Pause</th><th class="r">Stunden</th>${abg ? '<th>Abgerechnet</th>' : ''}</tr></thead><tbody>${l.map(j => `<tr${j.abgerechnet ? ' class="abger"' : ''} data-job="${esc(j.id)}"><td><button data-job="${esc(j.id)}" aria-label="Eintrag vom ${dDate(j.datum)} ändern">${dDate(j.datum)}</button></td>${person ? `<td>${esc(wer(j.user_id))}</td>` : ''}${kunde ? `<td>${esc(kname(j))}</td>` : ''}<td>${esc(j.arbeit)}${j.notiz ? `<span class="mute">${esc(j.notiz)}</span>` : ''}</td><td>${esc(mtxt(j))}${j.extra?.length ? `<span class="mute">${esc(xtxt(j))}</span>` : ''}</td><td>${esc(j.schlag)}</td><td class="r">${j.flaeche != null ? nf(j.flaeche) : ''}</td><td class="z">${hm(j.von)} bis ${hm(j.bis)}</td><td class="r z">${pmin(j) ? pmin(j) + ' min' : ''}</td><td class="r"><b>${md(mins(j))}</b></td>${abg ? `<td>${j.abgerechnet ? dDate(j.abgerechnet) : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
 }
 function render() {
   $('sync').textContent = syncText();
@@ -253,23 +253,37 @@ function std() {
   $('b-mpdf').hidden = $('b-mcsv').hidden = !l.length;
   put($('list'), l.length && breit() ? tabelle(l, { person: !mf }) : gruppen(l, j => j.datum).map(([d, x]) => `<p class="day">${tagN(d)}, ${md(sum(x))} h</p>` + x.map(j => item(j)).join('')).join('') || '<div class="empty"><h3>Keine Einträge in diesem Monat</h3><p>Starte eine Arbeit unter Erfassen oder trage sie hier nach.</p></div>');
 }
-const openL = k => done().filter(j => !j.abgerechnet && kkey(j) == k).reverse();
+/* billing works month by month like the time book: nothing disappears, what is billed turns red */
+let amon = day().slice(0, 7);
+const abrL = k => done().filter(j => j.datum.startsWith(amon) && kkey(j) == k).reverse(), openL = k => abrL(k).filter(j => !j.abgerechnet);
+const rechL = k => { const o = openL(k); return o.length ? o : abrL(k) }; /* for the bill: what is still open, otherwise the whole month */
+const monat = (m, o = { month: 'long', year: 'numeric' }) => new Date(+m.slice(0, 4), +m.slice(5) - 1, 1).toLocaleDateString('de-DE', o);
+const offenM = l => sum(l.filter(j => !j.abgerechnet));
 function abr() {
-  const g = gruppen(done().filter(j => !j.abgerechnet), kkey).map(([k, l]) => ({ k, l, s: sum(l) })).sort((a, b) => b.s - a.s);
+  const alle = done(), jahr = amon.slice(0, 4), l = alle.filter(j => j.datum.startsWith(amon)), ges = sum(l), off = offenM(l);
+  const g = gruppen(l, kkey).map(([k, l]) => ({ k, l, s: sum(l) })).sort((a, b) => b.s - a.s);
   if (wen && !g.some(x => x.k == wen)) wen = null;
-  const kopf = g.length ? 'Noch nicht abgerechnet. Kunde antippen, dann siehst du jeden Eintrag.' : 'Fertige Arbeiten erscheinen hier, bis du sie abgerechnet hast.';
-  put($('abr'), `<h2>${g.length ? md(g.reduce((a, x) => a + x.s, 0)) + ' h offen' : 'Nichts offen'}</h2><p class="mute" style="margin:6px 0 16px">${kopf}</p>` + g.map(x => {
-    const auf = x.k == wen, z = xgr(x.l);
-    return `<section class="kunde${auf ? ' auf' : ''}"><h3><button class="klapp" data-wen="${esc(x.k)}" aria-expanded="${auf}"><span class="kn">${esc(kname(x.l[0]))}<span class="mute">${x.l.length} ${x.l.length > 1 ? 'Einträge' : 'Eintrag'}${z.length ? ', dazu Maschinen ohne Fahrer ' + md(z.reduce((a, e) => a + e[1], 0)) + ' h' : ''}</span></span><span class="ks">${md(x.s)} h</span></button></h3>${auf ? aufstellung(x) : ''}</section>`;
-  }).join(''));
+  const felder = Array.from({ length: 12 }, (_, i) => {
+    const m = jahr + '-' + p2(i + 1), x = alle.filter(j => j.datum.startsWith(m)), s = sum(x), o = offenM(x), rot = s ? Math.round((s - o) / s * 100) : x.length && x.every(j => j.abgerechnet) ? 100 : 0;
+    return `<button class="mo${x.length ? ' voll' : ''}" data-amon="${m}" style="--p:${rot}%"${m == amon ? ' aria-current="true"' : ''} aria-label="${monat(m)}, ${x.length ? md(s) + ' Stunden, ' + (o ? md(o) + ' offen' : 'abgerechnet') : 'keine Einträge'}"><b>${monat(m, { month: 'short' }).replace('.', '')}</b><span>${x.length ? md(s) + ' h' : ''}</span></button>`;
+  }).join('');
+  const rest = gruppen(alle.filter(j => !j.abgerechnet && j.datum.slice(0, 4) != jahr), j => j.datum.slice(0, 4));
+  put($('abr'), `<div class="month"><button data-ajahr="-1" aria-label="Vorheriges Jahr">‹</button><h2>${jahr}</h2><button data-ajahr="1" aria-label="Nächstes Jahr">›</button></div>
+    <div class="jahr">${felder}</div><p class="mute legende"><span><i class="gelb"></i>Offen</span><span><i></i>Abgerechnet</span></p>` +
+    rest.map(([j, x]) => `<button class="rest" data-amon="${x[0].datum.slice(0, 7)}">Noch offen aus ${j}: ${md(sum(x))} h</button>`).join('') +
+    `<h2>${monat(amon)}</h2><p class="mute" style="margin:6px 0 16px">${!l.length ? 'Keine Einträge in diesem Monat.' : md(ges) + ' h, ' + (l.some(j => !j.abgerechnet) ? 'davon ' + md(off) + ' h offen' : 'alles abgerechnet') + '. Kunde antippen für die Einträge.'}</p>` + g.map(x => {
+      const auf = x.k == wen, z = xgr(x.l), n = x.l.length, ab = x.l.filter(j => j.abgerechnet), tage = [...new Set(ab.map(j => j.abgerechnet))], fertig = ab.length == n;
+      return `<section class="kunde${auf ? ' auf' : ''}${fertig ? ' fertig' : ''}"><h3><button class="klapp" data-wen="${esc(x.k)}" aria-expanded="${auf}"><span class="kn">${esc(kname(x.l[0]))}<span class="mute">${n} ${n > 1 ? 'Einträge' : 'Eintrag'}${fertig ? ', abgerechnet' + (tage.length == 1 ? ' am ' + dDate(tage[0]) : '') : ab.length ? ', davon ' + ab.length + ' abgerechnet' : ''}${z.length ? ', dazu Maschinen ohne Fahrer ' + md(z.reduce((a, e) => a + e[1], 0)) + ' h' : ''}</span></span><span class="ks">${md(x.s)} h</span></button></h3>${auf ? aufstellung(x.k) : ''}</section>`;
+    }).join(''));
 }
 /* one line per job like in the time book: date, driver, work, machine, field, times, hours */
-const posten = j => `<button class="item" data-job="${esc(j.id)}"><b>${dDate(j.datum)}, ${esc(j.arbeit)}</b><b class="r">${md(mins(j))} h</b><span class="mute">${esc([wer(j.user_id), mtxt(j), j.schlag, j.flaeche != null ? nf(j.flaeche) + ' ha' : ''].filter(Boolean).join(', '))}</span><span></span><span class="mute">${hm(j.von)} bis ${hm(j.bis)} Uhr${pmin(j) ? ', Pause ' + pmin(j) + ' min' : ''}</span>${j.extra?.length ? `<span></span><span class="mute">${esc(xtxt(j))}</span>` : ''}${j.notiz ? `<span></span><span class="mute">${esc(j.notiz)}</span>` : ''}</button>`;
-function aufstellung({ l, s }) {
-  const k = X.S.stamm[l.find(j => j.kundeId)?.kundeId]?.data || {}, ort = [k.ort, k.tel].filter(Boolean).join(', '), l2 = [...l].reverse();
-  return `<div class="posten">${ort ? `<p class="mute">${esc(ort)}</p>` : ''}${breit() ? tabelle(l2, { kunde: false }) : l2.map(posten).join('')}
-    <div class="sum">${gruppen(l2, j => j.arbeit).map(([n, x]) => `<span>${esc(n)}</span><span>${md(sum(x))} h</span>`).join('')}<b class="big">Summe</b><b class="big">${md(s)} h</b><span>Für die Rechnung</span><b>${dez(s)} Stunden</b>${xgr(l).map(([n, m]) => `<span>${esc(n)} ohne Fahrer</span><b>${dez(m)} Stunden</b>`).join('')}</div>
-    <div class="row go"><button class="main" data-mark>Als abgerechnet markieren</button><button data-pdf>PDF erstellen</button><button data-copy>Kopieren</button><button data-csv>CSV für Excel</button></div></div>`;
+const posten = j => `<button class="item${j.abgerechnet ? ' abger' : ''}" data-job="${esc(j.id)}"><b>${dDate(j.datum)}, ${esc(j.arbeit)}</b><b class="r">${md(mins(j))} h</b><span class="mute">${esc([wer(j.user_id), mtxt(j), j.schlag, j.flaeche != null ? nf(j.flaeche) + ' ha' : ''].filter(Boolean).join(', '))}</span><span></span><span class="mute">${hm(j.von)} bis ${hm(j.bis)} Uhr${pmin(j) ? ', Pause ' + pmin(j) + ' min' : ''}</span>${[j.extra?.length ? xtxt(j) : '', j.notiz, j.abgerechnet ? 'Abgerechnet am ' + dDate(j.abgerechnet) : ''].filter(Boolean).map(t => `<span></span><span class="mute">${esc(t)}</span>`).join('')}</button>`;
+function aufstellung(w) {
+  const l = abrL(w), r = rechL(w), offen = r.some(j => !j.abgerechnet), teils = r.length < l.length, s = sum(r);
+  const k = X.S.stamm[l.find(j => j.kundeId)?.kundeId]?.data || {}, ort = [k.ort, k.tel].filter(Boolean).join(', ');
+  return `<div class="posten">${ort ? `<p class="mute">${esc(ort)}</p>` : ''}${breit() ? tabelle(l, { kunde: false, abg: l.some(j => j.abgerechnet) }) : l.map(posten).join('')}
+    <div class="sum">${teils ? `<span>Schon abgerechnet</span><span>${md(sum(l) - s)} h</span>` : ''}${gruppen(r, j => j.arbeit).map(([n, x]) => `<span>${esc(n)}</span><span>${md(sum(x))} h</span>`).join('')}<b class="big">${teils ? 'Noch offen' : 'Summe'}</b><b class="big">${md(s)} h</b><span>${offen ? 'Für die Rechnung' : 'Abgerechnet'}</span><b>${dez(s)} Stunden</b>${xgr(r).map(([n, m]) => `<span>${esc(n)} ohne Fahrer</span><b>${dez(m)} Stunden</b>`).join('')}</div>
+    <div class="row go">${offen ? '<button class="main" data-mark>Als abgerechnet markieren</button>' : '<button data-zuruecknehmen>Abrechnung zurücknehmen</button>'}<button data-pdf>PDF erstellen</button><button data-copy>Kopieren</button><button data-csv>CSV für Excel</button></div></div>`;
 }
 const notizen = () => Object.values(X.S.notizen).filter(n => !n.deleted).sort((a, b) => b.ts - a.ts);
 function ueb() {
@@ -374,8 +388,8 @@ const NEUES = [
     { t: 'Auswahllisten', x: 'Kunde, Arbeit, Fahrzeug und Gerät wählst du unter Erfassen aus einer Liste. Mit einem Anfangsbuchstaben oder der Suche findest du schnell das Richtige.' },
     { t: 'Neuer Kunde', x: 'In der Kundenliste den Namen eintippen und auf „neu eintragen“ tippen.' },
     { t: 'Neues anlegen', x: 'Neue Arbeiten, Fahrzeuge und Geräte legst du unter Erfassen direkt in der Liste an, ganz unten.', nur: 'chef' },
-    { t: 'Abrechnen', x: 'Kunde antippen, dann stehen alle Einträge einzeln darunter, mit Datum, Fahrer, Maschine, Schlag, Zeiten und Summe.', nur: 'chef' },
-    { t: 'Abgerechnet', x: 'Abgerechnete Einträge sind unter Stunden hellrot hinterlegt.' },
+    { t: 'Abrechnen', x: 'Oben steht das Jahr, darunter die Kunden des gewählten Monats. Kunde antippen, dann siehst du jeden Eintrag mit Datum, Fahrer, Maschine, Schlag und Zeiten. Abgerechnetes bleibt stehen und wird rot.', nur: 'chef' },
+    { t: 'Abgerechnet', x: 'Abgerechnete Einträge sind auch unter Stunden hellrot hinterlegt.' },
     { t: 'Listen aufklappen', x: 'Unter Betrieb sind Mitarbeiter, Kunden, Schläge, Maschinen und Arbeiten eingeklappt. Zum Öffnen auf den Namen tippen.', nur: 'chef' },
     { t: 'Neue Fassungen', x: 'Die App lädt Änderungen jetzt von selbst. Oben rechts steht, welche Fassung installiert ist.' },
     { t: 'Aktualisieren', x: 'Der Reiter, der gerade offen ist, bleibt offen.' }] },
@@ -667,9 +681,12 @@ document.addEventListener('click', async e => {
   if (d.erl) { X.setze('notizen', d.erl, { erledigt: true }); toast('Erledigt', () => X.setze('notizen', d.erl, { erledigt: false })) } if (d.ndel) { X.setze('notizen', d.ndel, { deleted: true }); toast('Gelöscht', () => X.setze('notizen', d.ndel, { deleted: false })) }
   if (d.code) openCode(d.code, einl.find(x => x.code == d.code)?.name || '');
   if (d.ma) { const m = X.S.mitglieder[d.ma]; open({ kind: X.DEMO ? 'fest' : 'ma', id: d.ma }, `<h2>${esc(m.name)}</h2><div class="two">${f('p-name', 'Name', m.name, 'full')}${d.ma == X.id ? '' : `<label class="chk full"><input type="checkbox" id="p-aktiv"${m.aktiv ? ' checked' : ''}>Darf die App benutzen</label><p class="mute small full">Ohne Häkchen ist der Zugang gesperrt. Die erfassten Stunden bleiben erhalten.</p>`}</div>` + foot(false, '', X.DEMO ? '' : 'Speichern')) }
-  if ('pdf' in d) pdf('Lohnarbeiten für ' + kname(openL(wen)[0]), openL(wen), j => j.arbeit);
-  if ('copy' in d) copy(text(openL(wen))); if ('csv' in d) csv(openL(wen), 'Lohnarbeit ' + kname(openL(wen)[0]));
+  if (d.amon) { amon = d.amon; wen = null; render() }
+  if (d.ajahr) { const y = +amon.slice(0, 4) + +d.ajahr + '', x = done().find(j => j.datum.startsWith(y)); amon = x ? x.datum.slice(0, 7) : y + amon.slice(4); wen = null; render() }
+  if ('pdf' in d) pdf('Lohnarbeiten für ' + kname(rechL(wen)[0]) + ', ' + monat(amon), rechL(wen), j => j.arbeit);
+  if ('copy' in d) copy(text(rechL(wen))); if ('csv' in d) csv(rechL(wen), 'Lohnarbeit ' + kname(rechL(wen)[0]) + ' ' + amon);
   if ('mark' in d) { const l = openL(wen).map(j => j.id), set = v => l.forEach(id => X.setze('einsaetze', id, { abgerechnet: v })); set(day()); toast(l.length + (l.length > 1 ? ' Einträge' : ' Eintrag') + ' abgerechnet', () => set(null)) }
+  if ('zuruecknehmen' in d) { const l = abrL(wen).map(j => [j.id, j.abgerechnet]), set = f => l.forEach(([id, v]) => X.setze('einsaetze', id, { abgerechnet: f(v) })); set(() => null); toast(l.length + (l.length > 1 ? ' Einträge' : ' Eintrag') + ' wieder offen', () => set(v => v)) }
   if ('sync' in d) { await X.abgleich(); toast(syncText()) }
   if ('pw' in d) X.DEMO ? toast('Im Testbetrieb gibt es kein Passwort') : pwDlg();
   if ('neues' in d) neuesDlg(NEUES);

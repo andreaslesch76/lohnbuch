@@ -38,13 +38,29 @@ function beispiel() {
   e('test-ma2', -1, '08:00', '14:00', 45, daten('k3', 'a3', 'Lange Wende', 6.4)); e('test-chef', -2, '09:00', '11:30', 0, daten('k1', 'a4', '', null));
   e('test-ma', -3, '07:00', '15:00', 60, daten('k3', 'a1', 'Kirchenacker', 15), { data: { extra: [{ fzId: 'f3', fz: 'Fendt 615', geId: 'g3', ge: 'Kurzscheibenegge', min: 210 }] } });
   e('test-ma2', -5, '08:30', '12:30', 0, daten('k2', 'a2', 'Hinterm Hof', 5)); e('test-ma', -32, '08:00', '17:00', 60, daten('k1', 'a3', 'Mühlenfeld', 9), { abg: tag(-20) });
+  /* older months, so that the year fills up */
+  e('test-ma', -46, '08:00', '14:30', 30, daten('k2', 'a2', 'Am Deich', 5.54)); e('test-ma2', -47, '07:30', '16:00', 45, daten('k3', 'a3', 'Kirchenacker', 3.29), { abg: tag(-25) });
+  e('test-ma', -76, '08:00', '17:00', 60, daten('k1', 'a3', 'Mühlenfeld', 12.69), { abg: tag(-50) }); e('test-chef', -78, '09:00', '15:00', 30, daten('k3', 'a4', 'Lange Wende', null), { abg: tag(-50) });
+  e('test-ma', -106, '09:00', '20:00', 60, daten('k1', 'a1', 'Mühlenfeld', 12.69), { abg: tag(-80) }); e('test-ma2', -138, '10:00', '21:30', 60, daten('k2', 'a1', 'Am Deich', 5.54), { abg: tag(-110) }); e('test-ma', -139, '10:00', '20:00', 45, daten('k3', 'a1', 'Kirchenacker', 3.29), { abg: tag(-110) });
+  e('test-ma', -260, '08:00', '16:00', 45, daten('k1', 'a2', 'Mühlenfeld', 12.69), { abg: tag(-230) }); e('test-ma', -420, '08:00', '15:00', 30, daten('k2', 'a3', 'Am Deich', 5.54), { abg: tag(-390) });
+  /* the whole past year: [month, day, driver, from, to, break, customer, work, field, ha, billed]. February stays empty, some of November and December is still open */
+  const vj = new Date().getFullYear() - 1, ab = (m, d) => Math.round((new Date(vj, m - 1, d, 12) - new Date().setHours(12, 0, 0, 0)) / 864e5);
+  for (const [m, d, wer, von, bis, pause, k, a, schlag, ha, abg] of [
+    [1, 14, 'ma', '08:00', '15:30', 45, 'k1', 'a4', 'Mühlenfeld', null, 1], [1, 21, 'ma2', '08:30', '14:00', 30, 'k3', 'a4', 'Lange Wende', null, 1],
+    [3, 11, 'ma', '07:30', '16:30', 60, 'k1', 'a2', 'Mühlenfeld', 12.69, 1], [3, 18, 'chef', '09:00', '13:30', 0, 'k2', 'a2', 'Am Deich', 5.54, 1],
+    [4, 8, 'ma', '08:00', '17:15', 60, 'k3', 'a3', 'Kirchenacker', 3.29, 1], [5, 20, 'ma2', '08:00', '12:15', 0, 'k2', 'a4', 'Am Deich', null, 1], [6, 17, 'ma', '09:00', '14:30', 30, 'k1', 'a4', '', null, 1],
+    [7, 22, 'ma', '10:00', '21:00', 60, 'k1', 'a1', 'Mühlenfeld', 12.69, 1], [7, 24, 'ma2', '11:00', '20:30', 45, 'k2', 'a1', 'Am Deich', 5.54, 1],
+    [8, 5, 'ma', '10:00', '22:00', 75, 'k3', 'a1', 'Kirchenacker', 3.29, 1], [8, 6, 'chef', '11:00', '19:00', 30, 'k3', 'a1', 'Lange Wende', 3.22, 1], [8, 26, 'ma2', '08:00', '16:00', 45, 'k1', 'a2', 'Mühlenfeld', 12.69, 1],
+    [9, 16, 'ma', '07:30', '17:00', 60, 'k2', 'a3', 'Am Deich', 5.54, 1], [10, 7, 'ma', '08:00', '18:00', 60, 'k1', 'a3', 'Mühlenfeld', 12.69, 1], [10, 9, 'ma2', '08:00', '15:00', 30, 'k3', 'a3', 'Lange Wende', 3.22, 1],
+    [11, 12, 'ma', '08:00', '15:45', 45, 'k3', 'a2', 'Kirchenacker', 3.29, 1], [11, 19, 'ma2', '08:30', '13:00', 0, 'k1', 'a4', 'Mühlenfeld', null, 0], [12, 9, 'ma', '08:00', '14:00', 30, 'k2', 'a4', 'Am Deich', null, 0]
+  ]) e('test-' + wer, ab(m, d), von, bis, pause, daten(k, a, schlag, ha), abg ? { abg: tag(ab(m + 1, 5)) } : {});
   auf('p-t1', 'test-ma', 0, '08:00', daten('k1', 'a2', 'Mühlenfeld', 12.69), 'Zufahrt von Norden'); auf('p-t2', 'test-ma', 0, '13:00', daten('k2', 'a1', 'Am Deich', 5.54)); auf('p-t3', 'test-ma', 1, '', daten('k3', 'a3', 'Kirchenacker', 3.29)); auf('p-t4', 'test-chef', 0, '10:00', daten('k3', 'a4', '', null));
   S.notizen['n-t1'] = { id: 'n-t1', user_id: 'test-ma', text: 'Messer am Schneidwerk wechseln', erledigt: false, deleted: false, ts: Date.now() };
   return S;
 }
 /* new samples of a later test version are added to existing test data once */
-const STAND = '5', da = lies(DK, null);
-if (!da) merke(DK, beispiel()); else if (localStorage.getItem('lohnbuch-test-stand') != STAND) { da.stamm = { ...beispiel().stamm, ...da.stamm }; merke(DK, da) }
+const STAND = '6', da = lies(DK, null);
+if (!da) merke(DK, beispiel()); else if (localStorage.getItem('lohnbuch-test-stand') != STAND) { const b = beispiel(); da.stamm = { ...b.stamm, ...da.stamm }; da.einsaetze = { ...b.einsaetze, ...da.einsaetze }; merke(DK, da) }
 try { localStorage.setItem('lohnbuch-test-stand', STAND) } catch {}
 
 /* ---------- Oberfläche ---------- */
