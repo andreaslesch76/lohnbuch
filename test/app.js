@@ -96,6 +96,7 @@ const SEITEN = {
   erf: `<div class="hero" id="hero"><div class="wrap"><div id="clock">0:00</div><p id="what"></p><p id="where"></p><p id="hint"></p><p id="map"></p><div id="ctl" class="row"></div></div>${SCENE}<img id="titel" alt="" hidden></div>
   <div class="wrap"><div id="geplant"></div><h2 id="sthead">Neue Arbeit starten</h2><div id="leer"></div><div class="two wahl"><label class="full">Arbeit<input id="s-arbeit" ${pickA('arbeit')}></label><label>Fahrzeug<input id="s-fz" ${pickA('f')}></label><label>Gerät<input id="s-ge" ${pickA('g')}></label><label class="full">Kunde (Betrieb)<input id="s-kunde" ${pickA('kunde')} placeholder="Kunden wählen oder neu eintragen"></label>
   <label>Schlag<input id="s-schlag" autocomplete="off" placeholder="z. B. Mühlenfeld"></label><label>Fläche in ha<input id="s-ha" inputmode="decimal" autocomplete="off" placeholder="z. B. 4,5"></label>
+  <div class="full"><div id="s-list"></div><button type="button" data-sneu>+ Maschine ohne Fahrer</button><p class="mute small" style="margin-top:6px">Zum Beispiel, wenn der Kunde sie selbst fährt. Es zählt nur die Maschine, kein Lohn.</p></div>
   <label class="full">Beginn (leer = jetzt)<input id="s-von" type="time" autocomplete="off"></label></div>
   <p class="err" id="s-err" role="alert"></p><div class="row go"><button class="red" id="b-start">Arbeit starten</button><button data-nach>Nachtragen</button></div></div>`,
   std: `<div class="wrap"><div class="month"><button id="m-prev" aria-label="Vorheriger Monat">‹</button><h2 id="m-name"></h2><button id="m-next" aria-label="Nächster Monat">›</button></div>
@@ -116,7 +117,7 @@ const SEITEN = {
   <div class="block"><h2>Titelbild</h2><p class="mute" style="margin:8px 0 12px">Ein Foto anstelle des gezeichneten Mähdreschers. Es erscheint auch bei allen Mitarbeitern.</p><label>Foto auswählen<input id="i-bild" type="file" accept="image/*"></label><div class="row" style="margin-top:12px"><button id="b-bildweg">Zeichnung wieder anzeigen</button></div></div>
   <div class="block" data-konto></div></div>`
 };
-const FASSUNG = 9; /* installed version, same number as in sw.js of the real apps */
+const FASSUNG = 10; /* installed version, same number as in sw.js of the real apps */
 $('root').innerHTML = `<header class="top"><h1>${CHEF ? 'Lohnbuch Chef' : 'Lohnbuch'}</h1><p class="stand"><span id="sync" role="status"></span> <span class="fassung" title="Installierte Fassung">v${FASSUNG}</span></p></header>
 <main id="login" hidden><div class="wrap schmal"></div></main>
 <div id="app" hidden>${TABS.map(([t]) => `<section id="t-${t}" hidden>${SEITEN[t]}</section>`).join('')}
@@ -384,6 +385,9 @@ $('login').addEventListener('submit', async e => {
 /* ---------- Was ist neu ----------
    Newest first. nr = number in sw.js, nur: 'chef' or 'ma' for lines of one app. Shown once after an update, later under "Was ist neu?" */
 const NEUES = [
+  { nr: 10, datum: '2026-12-29', punkte: [
+    { t: 'Weitere Maschinen beim Starten', x: 'Unter Erfassen fügst du mit „+ Maschine ohne Fahrer“ schon beim Starten oder Nachtragen weitere Maschinen hinzu. Läuft die Arbeit schon, geht es über „Ändern“.' }
+  ] },
   { nr: 9, datum: '2026-12-29', punkte: [
     { t: 'Schläge mit Karte', x: 'Unter Betrieb legst du Schläge für deine Kunden an. Feld auf dem Luftbild antippen, die App übernimmt Grenze und Hektar.', nur: 'chef' },
     { t: 'Schlag wählen', x: 'Hat der Kunde Schläge, wählst du sie aus einer Liste und die Hektar stehen schon da. Ein anderer Name lässt sich weiter eintippen.' },
@@ -428,7 +432,7 @@ function open(d, h) { D = d; $('form').innerHTML = h; augen($('form')); if (!$('
 let xn = 0;
 const xrow = (e, std) => { const n = ++xn; return `<div class="two xr">${msel('xf-' + n, 'Fahrzeug ohne Fahrer', 'f', e.fzId, e.fz)}${msel('xg-' + n, 'Gerät dazu', 'g', e.geId, e.ge)}${std ? f('xh-' + n, 'Stunden (leer = wie Arbeitszeit)', e.min == null ? '' : show(Math.round(e.min / .6) / 100), 'inputmode="decimal" placeholder="z. B. 3,5"') : ''}<button type="button" data-xweg>Entfernen</button></div>` };
 const xfeld = (l, std) => `<div class="full"><div id="x-list">${(l || []).map(e => xrow(e, std)).join('')}</div><button type="button" data-xneu="${std ? 1 : ''}">+ Maschine ohne Fahrer</button><p class="mute small" style="margin-top:6px">Zum Beispiel, wenn der Kunde sie selbst fährt. Es zählt nur die Maschine, kein Lohn.</p></div>`;
-const xread = () => [...$('x-list').children].map(r => {
+const xread = (list = 'x-list') => [...$(list).children].map(r => {
   const [a, b, h] = r.querySelectorAll('select,input'), z = h?.value.trim().match(/^(\d+):([0-5]\d)$/), st = z ? +z[1] + z[2] / 60 : num(h?.value);
   if (Number.isNaN(st)) throw Error('Stunden ohne Fahrer: bitte eine Zahl eingeben, zum Beispiel 3,5.');
   return { fzId: a.value, fz: a.value && sname(a.value), geId: b.value, ge: b.value && sname(b.value), min: st == null ? null : Math.round(st * 60) };
@@ -584,7 +588,7 @@ $('form').addEventListener('submit', async e => {
       if (!(n.kundeId && same(k, kname(n)))) { n.kundeId = kundeId(k); n.kunde = k }
       if (!(n.schlagId && n.schlag == D.j.schlag && n.kundeId == D.j.kundeId)) n.schlagId = sfind(n.kundeId, n.schlag);
       saveJob(id, n); if (!n.laeuft) mon = n.datum.slice(0, 7);
-      if (D.neu) { for (const i of ['s-kunde', 's-schlag', 's-ha', 's-von']) $(i).value = ''; schlagFeld('s') }
+      if (D.neu) startLeer();
     }
     if (kind == 'plan') savePlan(v, D);
     if (kind == 'st') {
@@ -621,8 +625,9 @@ let tt; function toast(m, undo, was = 'Rückgängig') { clearTimeout(tt); const 
 const beendet = (j, now) => ({ ...j, laeuft: false, bis: now, pauseMs: (j.pauseMs || 0) + (j.pauseSeit ? now - j.pauseSeit : 0), pauseSeit: null });
 function draft() {
   const w = stamm('arbeit').find(x => x.id == sel) || {}, k = $('s-kunde').value.trim(), kd = stamm('kunde').find(x => same(x.name, k));
-  return { user_id: X.id, datum: day(), von: null, bis: null, pauseMs: 0, pauseSeit: null, laeuft: false, kundeId: kd?.id || '', kunde: kd?.name || k, arbeitId: w.id || '', arbeit: w.name || '', fzId: fz, fahrzeug: sname(fz), geId: ge, geraet: sname(ge), schlag: $('s-schlag').value.trim(), schlagId: sfind(kd?.id, $('s-schlag').value), flaeche: num($('s-ha').value) || null, notiz: '', abgerechnet: '' };
+  return { user_id: X.id, datum: day(), von: null, bis: null, pauseMs: 0, pauseSeit: null, laeuft: false, kundeId: kd?.id || '', kunde: kd?.name || k, arbeitId: w.id || '', arbeit: w.name || '', fzId: fz, fahrzeug: sname(fz), geId: ge, geraet: sname(ge), schlag: $('s-schlag').value.trim(), schlagId: sfind(kd?.id, $('s-schlag').value), flaeche: num($('s-ha').value) || null, extra: xread('s-list'), notiz: '', abgerechnet: '' };
 }
+function startLeer() { for (const i of ['s-kunde', 's-schlag', 's-ha', 's-von']) $(i).value = ''; $('s-list').innerHTML = ''; schlagFeld('s') }
 function beginne(j, von = Date.now()) {
   const alt = active(); if (alt) { const { id, ...x } = alt; saveJob(id, beendet(x, von)) }
   setZwi(0); saveJob('e-' + uid(), { ...j, von, datum: day(new Date(von)), laeuft: true }); scrollTo({ top: 0 });
@@ -642,8 +647,7 @@ $('b-start').onclick = () => {
   if (t) { von = new Date(day() + 'T' + t).getTime(); if (von > Date.now()) { const y = new Date(von); y.setDate(y.getDate() - 1); von = y.getTime(); if (Date.now() - von > 12 * 36e5) return say('Der Beginn liegt in der Zukunft.') } }
   if (alt && von < (alt.pauseSeit || alt.von)) return say('Der Beginn liegt vor dem Ende der laufenden Arbeit. Beende sie bitte zuerst.');
   const j = draft(); if (!j.kundeId) j.kundeId = kundeId(j.kunde);
-  beginne(j, von);
-  for (const i of ['s-kunde', 's-schlag', 's-ha', 's-von']) $(i).value = ''; schlagFeld('s');
+  beginne(j, von); startLeer();
 };
 
 $('ctl').onclick = e => {
@@ -678,6 +682,7 @@ document.addEventListener('click', async e => {
   if (d.klapp) { klappe(d.klapp, !aufgeklappt.includes(d.klapp)); betr() }
   if (d.t) { tab = d.t; wen = null; render(); scrollTo(0, 0); if (tab == 'betr') ladeEinl() }
 
+  if ('sneu' in d) { $('s-list').insertAdjacentHTML('beforeend', xrow({})); $('s-list').lastElementChild.querySelector('select').focus() } if ('xweg' in d) b.closest('.xr').remove();
   if ('nach' in d) openJob('e-' + uid(), { j: { ...draft(), user_id: CHEF && tab == 'std' && mf ? mf : X.id } });
   if (d.los) los(d.los); if (d.fahrt) los(d.fahrt, true); if (d.plan) openPlan(d.plan); if (d.zwi) { setZwi(+d.zwi && Date.now()); render() }
   if (d.job) openJob(d.job); if (d.neu) openSt(d.neu, null, 'wahl' in d, d.typ); if (d.st) openSt(X.S.stamm[d.st].art, d.st);
@@ -777,7 +782,7 @@ render(); setInterval(tick, 1000); setInterval(neuesZeigen, 1000);
 /* A new version (new number in sw.js) takes over by itself: reload once, but never while a dialog is open or something is typed in */
 if ('serviceWorker' in navigator && isSecureContext) {
   const sw = navigator.serviceWorker; let war = !!sw.controller, neu = false;
-  const frisch = () => { if (neu && !document.querySelector('dialog[open]') && ![...document.querySelectorAll('#app input:not([type=file]):not(#c-firma):not(#s-arbeit):not(#s-fz):not(#s-ge),#app textarea,#login input')].some(i => i.offsetParent && i.value)) { neu = false; location.reload() } };
+  const frisch = () => { if (neu && !document.querySelector('dialog[open]') && !$('s-list')?.children.length && ![...document.querySelectorAll('#app input:not([type=file]):not(#c-firma):not(#s-arbeit):not(#s-fz):not(#s-ge),#app textarea,#login input')].some(i => i.offsetParent && i.value)) { neu = false; location.reload() } };
   sw.addEventListener('controllerchange', () => { if (war) { neu = true; frisch() } war = true });
   sw.register('sw.js').then(r => {
     const schau = () => { if (!document.hidden) r.update().catch(() => {}) };
