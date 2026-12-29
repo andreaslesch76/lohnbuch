@@ -145,6 +145,9 @@ function item(j, mitKunde = true) {
 /* PC view of the chef app: lists of work become tables, see also the wide rules in app.css */
 const BREIT = matchMedia('(min-width:1080px)'), breit = () => CHEF && BREIT.matches;
 BREIT.addEventListener('change', () => render());
+/* billing itself only on a PC (wide or with a mouse), the phone shows the same figures to look things up */
+const MAUS = matchMedia('(hover:hover) and (pointer:fine)'), amPC = () => CHEF && (BREIT.matches || MAUS.matches);
+MAUS.addEventListener('change', () => render());
 function tabelle(l, { kunde = true, person = true, abg = kunde } = {}) {
   return `<div class="tab"><table><thead><tr><th>Datum</th>${person ? '<th>Mitarbeiter</th>' : ''}${kunde ? '<th>Kunde</th>' : ''}<th>Arbeit</th><th>Maschine</th><th>Schlag</th><th class="r">ha</th><th>Zeit</th><th class="r">Pause</th><th class="r">Stunden</th>${abg ? '<th>Abgerechnet</th>' : ''}</tr></thead><tbody>${l.map(j => `<tr${j.abgerechnet ? ' class="abger"' : ''} data-job="${esc(j.id)}"><td><button data-job="${esc(j.id)}" aria-label="Eintrag vom ${dDate(j.datum)} ändern">${dDate(j.datum)}</button></td>${person ? `<td>${esc(wer(j.user_id))}</td>` : ''}${kunde ? `<td>${esc(kname(j))}</td>` : ''}<td>${esc(j.arbeit)}${j.notiz ? `<span class="mute">${esc(j.notiz)}</span>` : ''}</td><td>${esc(mtxt(j))}${j.extra?.length ? `<span class="mute">${esc(xtxt(j))}</span>` : ''}</td><td>${esc(j.schlag)}</td><td class="r">${j.flaeche != null ? nf(j.flaeche) : ''}</td><td class="z">${hm(j.von)} bis ${hm(j.bis)}</td><td class="r z">${pmin(j) ? pmin(j) + ' min' : ''}</td><td class="r"><b>${md(mins(j))}</b></td>${abg ? `<td>${j.abgerechnet ? dDate(j.abgerechnet) : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
 }
@@ -283,7 +286,7 @@ function aufstellung(w) {
   const k = X.S.stamm[l.find(j => j.kundeId)?.kundeId]?.data || {}, ort = [k.ort, k.tel].filter(Boolean).join(', ');
   return `<div class="posten">${ort ? `<p class="mute">${esc(ort)}</p>` : ''}${breit() ? tabelle(l, { kunde: false, abg: l.some(j => j.abgerechnet) }) : l.map(posten).join('')}
     <div class="sum">${teils ? `<span>Schon abgerechnet</span><span>${md(sum(l) - s)} h</span>` : ''}${gruppen(r, j => j.arbeit).map(([n, x]) => `<span>${esc(n)}</span><span>${md(sum(x))} h</span>`).join('')}<b class="big">${teils ? 'Noch offen' : 'Summe'}</b><b class="big">${md(s)} h</b><span>${offen ? 'Für die Rechnung' : 'Abgerechnet'}</span><b>${dez(s)} Stunden</b>${xgr(r).map(([n, m]) => `<span>${esc(n)} ohne Fahrer</span><b>${dez(m)} Stunden</b>`).join('')}</div>
-    <div class="row go">${offen ? '<button class="main" data-mark>Als abgerechnet markieren</button>' : '<button data-zuruecknehmen>Abrechnung zurücknehmen</button>'}<button data-pdf>PDF erstellen</button><button data-copy>Kopieren</button><button data-csv>CSV für Excel</button></div></div>`;
+    <div class="row go">${!amPC() ? '<button data-copy>Kopieren</button>' : (offen ? '<button class="main" data-mark>Als abgerechnet markieren</button>' : '<button data-zuruecknehmen>Abrechnung zurücknehmen</button>') + '<button data-pdf>PDF erstellen</button><button data-copy>Kopieren</button><button data-csv>CSV für Excel</button>'}</div>${amPC() ? '' : '<p class="mute small" style="margin-top:10px">Als abgerechnet markieren, PDF und CSV gibt es in der Chef-App am PC.</p>'}</div>`;
 }
 const notizen = () => Object.values(X.S.notizen).filter(n => !n.deleted).sort((a, b) => b.ts - a.ts);
 function ueb() {
@@ -388,7 +391,7 @@ const NEUES = [
     { t: 'Auswahllisten', x: 'Kunde, Arbeit, Fahrzeug und Gerät wählst du unter Erfassen aus einer Liste. Mit einem Anfangsbuchstaben oder der Suche findest du schnell das Richtige.' },
     { t: 'Neuer Kunde', x: 'In der Kundenliste den Namen eintippen und auf „neu eintragen“ tippen.' },
     { t: 'Neues anlegen', x: 'Neue Arbeiten, Fahrzeuge und Geräte legst du unter Erfassen direkt in der Liste an, ganz unten.', nur: 'chef' },
-    { t: 'Abrechnen', x: 'Oben steht das Jahr, darunter die Kunden des gewählten Monats. Kunde antippen, dann siehst du jeden Eintrag mit Datum, Fahrer, Maschine, Schlag und Zeiten. Abgerechnetes bleibt stehen und wird rot.', nur: 'chef' },
+    { t: 'Abrechnen', x: 'Oben steht das Jahr, darunter die Kunden des gewählten Monats. Kunde antippen, dann siehst du jeden Eintrag mit Datum, Fahrer, Maschine, Schlag und Zeiten. Abgerechnetes bleibt stehen und wird rot. Am Handy kannst du alles nachsehen, abgerechnet wird am PC.', nur: 'chef' },
     { t: 'Abgerechnet', x: 'Abgerechnete Einträge sind auch unter Stunden hellrot hinterlegt.' },
     { t: 'Listen aufklappen', x: 'Unter Betrieb sind Mitarbeiter, Kunden, Schläge, Maschinen und Arbeiten eingeklappt. Zum Öffnen auf den Namen tippen.', nur: 'chef' },
     { t: 'Neue Fassungen', x: 'Die App lädt Änderungen jetzt von selbst. Oben rechts steht, welche Fassung installiert ist.' },
@@ -437,7 +440,7 @@ function openJob(id, o = {}) {
   ${f('j-bis', j.laeuft ? 'Ende (leer = läuft noch)' : 'Ende', j.bis == null ? '' : hm(j.bis), 'type="time"')}${j.pauseSeit ? '' : f('j-pause', 'Pause in Minuten', Math.round((j.pauseMs || 0) / 6e4) || '', 'inputmode="numeric"')}<p class="calc full" id="j-calc"></p>
   <label class="full">Arbeit<select id="j-arbeit">${ws.map(w => `<option value="${esc(w.id)}"${w.id == (j.arbeitId || '') ? ' selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label>${f('j-kunde', 'Kunde', j.kundeId ? kname(j) : j.kunde, 'full ' + pickA('kunde'))}
   ${f('j-schlag', 'Schlag', j.schlag)}${f('j-ha', 'Fläche in ha', show(j.flaeche), 'inputmode="decimal"')}${msel('j-fz', 'Fahrzeug', 'f', j.fzId, j.fahrzeug)}${msel('j-ge', 'Gerät', 'g', j.geId, j.geraet)}
-  ${xfeld(j.extra, true)}${j.auftragId && !j.laeuft ? `<label class="chk full"><input type="checkbox" id="j-weiter"${j.weiter ? ' checked' : ''}>Noch nicht fertig, ich führe den Auftrag später weiter</label>` : ''}<label class="full">Notiz<textarea id="j-notiz" rows="2">${esc(j.notiz)}</textarea></label>${CHEF && !j.laeuft && !o.j ? `<label class="chk full"><input type="checkbox" id="j-abg"${j.abgerechnet ? ' checked' : ''}>Abgerechnet</label>` : ''}</div>` + foot(!o.j, o.prev ? '<button type="button" data-resume>Doch weiterarbeiten</button>' : ''));
+  ${xfeld(j.extra, true)}${j.auftragId && !j.laeuft ? `<label class="chk full"><input type="checkbox" id="j-weiter"${j.weiter ? ' checked' : ''}>Noch nicht fertig, ich führe den Auftrag später weiter</label>` : ''}<label class="full">Notiz<textarea id="j-notiz" rows="2">${esc(j.notiz)}</textarea></label>${amPC() && !j.laeuft && !o.j ? `<label class="chk full"><input type="checkbox" id="j-abg"${j.abgerechnet ? ' checked' : ''}>Abgerechnet</label>` : ''}</div>` + foot(!o.j, o.prev ? '<button type="button" data-resume>Doch weiterarbeiten</button>' : ''));
 }
 function openPlan(id) {
   const p = id ? plaene().find(p => p.id == id) : { user_id: X.S.mitglieder[pwer]?.aktiv ? pwer : X.id, datum: pday < day() ? day() : pday }; if (!p) return;

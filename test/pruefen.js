@@ -1,10 +1,11 @@
 /* Was gerade geprüft werden soll. Bei jeder neuen Testfassung anpassen: Fassung hochzählen, Punkte austauschen. */
 window.PRUEFEN = {
-  fassung: 'Test 12',
+  fassung: 'Test 13',
   text: 'Neu: Schläge mit Luftbild, Feldgrenzen und Hektar. Die Karte öffnet sich rund um Witzwort.',
   punkte: [
-    { id: 't12-jahr', titel: 'Abrechnen nach Monaten', wie: 'Chef-App: Abrechnen. Oben das Jahr: Gelb ist offen, Rot ist abgerechnet. Einen Monat antippen, darunter stehen seine Kunden. Einen Kunden als abgerechnet markieren: Er bleibt stehen und wird rot, das Monatsfeld füllt sich.' },
-    { id: 't11-rot', titel: 'Abgerechnetes in Rot', wie: 'Chef-App: Unter Abrechnen einen Kunden als abgerechnet markieren, dann Stunden öffnen. Seine Einträge sind hellrot hinterlegt. Gut zu erkennen und noch gut zu lesen?' },
+    { id: 't13-pc', titel: 'Abrechnen nur am PC', wie: 'Chef-App am Handy: Abrechnen, Kunde antippen. Du siehst alle Einträge und kannst sie kopieren, aber nicht abrechnen. Am PC stehen dort zusätzlich „Als abgerechnet markieren“, PDF und CSV.' },
+    { id: 't12-jahr', titel: 'Abrechnen nach Monaten', wie: 'Chef-App am PC: Abrechnen. Oben das Jahr: Gelb ist offen, Rot ist abgerechnet. Einen Monat antippen, darunter stehen seine Kunden. Einen Kunden als abgerechnet markieren: Er bleibt stehen und wird rot, das Monatsfeld füllt sich.' },
+    { id: 't11-rot', titel: 'Abgerechnetes in Rot', wie: 'Chef-App am PC: Unter Abrechnen einen Kunden als abgerechnet markieren, dann Stunden öffnen. Seine Einträge sind hellrot hinterlegt. Gut zu erkennen und noch gut zu lesen?' },
     { id: 't10-abrechnen', titel: 'Abrechnen', wie: 'Chef-App: Abrechnen, dann „Gut Probe“ antippen. Alle Einträge des Monats stehen einzeln darunter, am Ende die Summe. Noch einmal antippen schließt den Kunden wieder.' },
     { id: 't9-klappen', titel: 'Betrieb aufklappen', wie: 'Chef-App: Betrieb. Die Listen sind eingeklappt, daneben steht die Anzahl. Auf „Maschinen“ tippen öffnet die Liste, noch einmal tippen schließt sie. „Neue Maschine“ geht auch ohne Aufklappen.' },
     { id: 't8-fassung', titel: 'Fassung', wie: 'Oben rechts neben „Alles übertragen“ steht klein die Fassung, hier „v9“. So siehst du später in den echten Apps, ob ein Handy schon die neue hat.' },
