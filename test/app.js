@@ -68,6 +68,23 @@ async function klein(file) {
 const live = (id, art) => stamm(art).some(m => m.id == id) ? id : '';
 const saveJob = (id, j) => { const { id: _, user_id, abgerechnet, ...data } = j; X.setze('einsaetze', id, { user_id: user_id || X.id, abgerechnet: abgerechnet || null, data, deleted: false }) };
 
+/* ---------- Schläge ----------
+   stamm art 'schlag': name, kundeId, ha, notiz, g (Flächen, siehe karte.js), zu (Zufahrt). Name und ha stehen zusätzlich im Einsatz, freier Text bleibt möglich */
+const sfind = (kid, name) => kid && name ? stamm('schlag').find(s => s.kundeId == kid && same(s.name, name))?.id || '' : '';
+const feld = o => { if (!o?.schlag) return; const r = X.S.stamm[o.schlagId], i = r && !r.deleted ? r.id : sfind(o.kundeId, o.schlag); return i ? { ...X.S.stamm[i].data, id: i } : undefined };
+const hatKarte = s => !!s && (s.g?.length > 0 || !!s.zu);
+const hinA = s => { const z = s.zu || Karte.mitte(s.g || []); return z ? `<a class="knopf" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&amp;destination=${+z[0]},${+z[1]}">Hinfahren</a>` : '' };
+/* the field is a list only if the customer has Schläge, otherwise plain text as before */
+function schlagFeld(p) {
+  const e = $(p + '-schlag'), k = $(p + '-kunde'); if (!e || !k) return;
+  const kd = stamm('kunde').find(x => same(x.name, k.value)), l = kd ? stamm('schlag').filter(s => s.kundeId == kd.id) : [], key = k.value.trim().toLowerCase(), ha = $(p + '-ha');
+  if (e._k != null && e._k != key && e._s && same(e.value, e._s.name)) { if (ha.value == show(e._s.ha)) ha.value = ''; e.value = '' }
+  e._k = key; e._l = l; e._s = l.find(s => same(s.name, e.value));
+  if (!!l.length == !!e.dataset.pick) return;
+  e.readOnly = !!l.length; e.placeholder = l.length ? 'Schlag wählen' : 'z. B. Mühlenfeld';
+  if (l.length) { e.dataset.pick = 'schlag'; e.setAttribute('role', 'combobox'); e.setAttribute('aria-haspopup', 'dialog'); e.setAttribute('aria-expanded', 'false') } else for (const a of ['data-pick', 'role', 'aria-haspopup', 'aria-expanded']) e.removeAttribute(a);
+}
+
 /* ---------- Seiten ---------- */
 const IC = { plan: '<path d="M4 5h16v16H4zM4 10h16M8 2v5M16 2v5M8 15l3 3 5-5"/>', erf: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>', std: '<path d="M4 5h16v15H4zM4 10h16M8 2v5M16 2v5"/>', abr: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>', betr: '<path d="M3 21V10l9-6 9 6v11zM9 21v-7h6v7"/>', ueb: '<path d="M3 12l9-8 9 8M6 10v10h12V10"/><circle cx="12" cy="14" r="2"/>', not: '<path d="M5 3h14v14l-4 4H5zM9 8h6M9 12h6"/>', kto: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>' };
 const TABS = CHEF ? [['ueb', 'Übersicht'], ['plan', 'Planung'], ['erf', 'Erfassen'], ['std', 'Stunden'], ['abr', 'Abrechnen'], ['betr', 'Betrieb']] : [['erf', 'Erfassen'], ['std', 'Stunden'], ['not', 'Notizen'], ['kto', 'Konto']];
@@ -90,6 +107,7 @@ const SEITEN = {
   kto: '<div class="wrap" data-konto></div>',
   betr: `<div class="wrap"><div class="block"><div class="head"><h2>Mitarbeiter</h2><button id="b-ein">Einladen</button></div><div id="tl"></div></div>
   <div class="block"><div class="head"><h2>Kunden</h2><button data-neu="kunde">Neuer Kunde</button></div><div id="kl"></div></div>
+  <div class="block"><div class="head"><h2>Schläge</h2><button data-neu="schlag">Neuer Schlag</button></div><div id="sl"></div></div>
   <div class="block"><div class="head"><h2>Maschinen</h2><button data-neu="maschine">Neue Maschine</button></div><div id="ml"></div></div>
   <div class="block"><div class="head"><h2>Arbeiten</h2><button data-neu="arbeit">Neue Arbeit</button></div><div id="al"></div></div>
   <div class="block"><h2>Betrieb</h2><div class="two" style="margin-top:12px"><label class="full">Name für PDF-Dateien<input id="c-firma" autocomplete="organization" placeholder="z. B. Lohnunternehmen Muster"></label><label class="full">Kunden, Maschinen und Arbeiten aus Datei einlesen<input id="i-start" type="file" accept=".json,application/json"></label></div></div>
@@ -101,7 +119,8 @@ $('root').innerHTML = `<header class="top"><h1>${CHEF ? 'Lohnbuch Chef' : 'Lohnb
 <div id="app" hidden>${TABS.map(([t]) => `<section id="t-${t}" hidden>${SEITEN[t]}</section>`).join('')}
 <nav aria-label="Bereiche"><div style="--n:${TABS.length}">${TABS.map(([t, n]) => `<button data-t="${t}"><svg viewBox="0 0 24 24">${IC[t]}</svg>${n}</button>`).join('')}</div></nav></div>
 <dialog id="dlg"><form id="form" novalidate></form></dialog>
-<dialog id="pick" aria-labelledby="q-titel"><div class="head"><h2 id="q-titel" tabindex="-1" autofocus></h2><button type="button" id="q-zu">Schließen</button></div><input id="q-text" type="search" autocomplete="off" autocapitalize="words" enterkeyhint="done"><div id="q-abc" role="group" aria-label="Anfangsbuchstabe"></div><div id="q-list"></div><button type="button" id="q-neu"></button></dialog><div id="toast" role="status" hidden></div>`;
+<dialog id="pick" aria-labelledby="q-titel"><div class="head"><h2 id="q-titel" tabindex="-1" autofocus></h2><button type="button" id="q-zu">Schließen</button></div><input id="q-text" type="search" autocomplete="off" autocapitalize="words" enterkeyhint="done"><div id="q-abc" role="group" aria-label="Anfangsbuchstabe"></div><div id="q-list"></div><button type="button" id="q-neu"></button></dialog>
+<dialog id="kdlg" aria-labelledby="k-titel"><div class="head"><h2 id="k-titel"></h2><button type="button" id="k-schl">Schließen</button></div><div id="k-such"><input id="k-ort" type="search" autocomplete="off" placeholder="Ort suchen" aria-label="Ort suchen"><div id="k-orte"></div></div><div id="k-karte" aria-label="Karte"></div><div id="k-modus" class="row" role="group" aria-label="Was machst du auf der Karte?"><button type="button" data-modus="feld">Feld antippen</button><button type="button" data-modus="zeichnen">Selbst zeichnen</button><button type="button" data-modus="zufahrt">Zufahrt setzen</button></div><div id="k-text" role="status"></div><div id="k-foot" class="row"></div></dialog><div id="toast" role="status" hidden></div>`;
 { let e = ''; for (let x = 572; x < 800; x += 11) { const h = 108 + (x * 7 % 13); e += `M${x} 176V${h}M${x} ${h + 12}l-4 -7M${x} ${h + 12}l4 -7M${x} ${h + 20}l-4 -6M${x} ${h + 20}l4 -6` } $('ears').innerHTML = `<path d="${e}"/>` }
 const KONTO = `<h2>Mein Konto</h2><p class="mute" data-wer style="margin:6px 0 14px"></p><div class="row"><button data-sync>Jetzt übertragen</button><button data-pw>Passwort ändern</button><button data-neues>Was ist neu?</button><button class="del" data-ab>Abmelden</button></div>`;
 for (const el of document.querySelectorAll('[data-konto]')) el.innerHTML = KONTO;
@@ -145,10 +164,11 @@ function erf() {
   $('what').textContent = j ? tut(j) + (j.pauseSeit ? ' (Pause)' : '') : pau ? 'Pause seit ' + hm(pau) + ' Uhr' : 'Stunden heute';
   $('where').textContent = j ? [mtxt(j), xnam(j), j.schlag, j.flaeche != null ? nf(j.flaeche) + ' ha' : '', 'seit ' + hm(j.von) + ' Uhr'].filter(Boolean).join(', ') : next ? 'Als Nächstes: ' + tut(next) + (next.zeit ? ', ' + next.zeit + ' Uhr' : '') : '';
   const hin = j && X.S.auftraege[j.auftragId || j.fahrtZu]; $('hint').textContent = hin?.data?.notiz ? 'Hinweis: ' + hin.data.notiz : '';
-  const ort = j && X.S.stamm[j.kundeId]?.data?.ort; put($('map'), ort ? mapA(ort, 'Hof in Google Maps öffnen') : '');
+  const ort = j && X.S.stamm[j.kundeId]?.data?.ort, sf = j && (feld(j) || feld(hin?.data)); if (sf?.notiz) $('hint').textContent += ($('hint').textContent ? '. ' : 'Hinweis: ') + sf.notiz;
+  put($('map'), (hatKarte(sf) ? `<button data-karte="${esc(sf.id)}">Schlag auf der Karte</button>${hinA(sf)}` : '') + (ort ? mapA(ort, 'Hof in Google Maps öffnen') : ''));
   const weg = pau ? '<button data-zwi="0">Pause beenden</button>' : '<button data-zwi="1">Pause</button>';
   put($('ctl'), !j ? (next ? `<button class="red" data-los="${esc(next.id)}">${next.schon ? 'Weiterführen' : 'Starten'}</button><button data-fahrt="${esc(next.id)}">Fahrt dorthin</button>${weg}` : pau ? weg : '') : `${ziel ? `<button class="red" data-los="${esc(ziel.id)}">Arbeit starten</button>` : ''}<button ${ziel ? '' : 'class="red" '}data-act="stop">${j.fahrtZu ? 'Fahrt beenden' : 'Fertig'}</button><button data-act="pause">${j.pauseSeit ? 'Weiter' : 'Pause'}</button><button data-act="edit">Ändern</button>`);
-  put($('geplant'), l.length ? `<h2>Geplant</h2>${j ? '<p class="mute">Mit Starten oder Fahrt dorthin endet die laufende Arbeit.</p>' : ''}` + gruppen(l, p => p.datum <= day() ? '' : p.datum).map(([d, x]) => (d ? `<p class="day">${tagN(d)}</p>` : '') + x.map(p => `<div class="item"><b>${esc(tut(p))}</b><span class="r mute">${p.datum < day() ? 'vom ' + dDate(p.datum) : p.zeit ? p.zeit + ' Uhr' : ''}</span>${ptxt(p) || p.schon ? `<span class="mute full">${esc([ptxt(p), p.schon ? 'schon ' + md(sum(p.schon)) + ' h gearbeitet' : ''].filter(Boolean).join(', '))}</span>` : ''}${p.notiz ? `<span class="full txt">${esc(p.notiz)}</span>` : ''}<span class="row full">${`<button ${d ? '' : 'class="main" '}data-los="${esc(p.id)}">${p.schon ? 'Weiterführen' : 'Starten'}</button>`}${d ? '' : ziel?.id == p.id ? '<span>Unterwegs</span>' : `<button data-fahrt="${esc(p.id)}">Fahrt dorthin</button>`}</span></div>`).join('')).join('') : '');
+  put($('geplant'), l.length ? `<h2>Geplant</h2>${j ? '<p class="mute">Mit Starten oder Fahrt dorthin endet die laufende Arbeit.</p>' : ''}` + gruppen(l, p => p.datum <= day() ? '' : p.datum).map(([d, x]) => (d ? `<p class="day">${tagN(d)}</p>` : '') + x.map(p => `<div class="item"><b>${esc(tut(p))}</b><span class="r mute">${p.datum < day() ? 'vom ' + dDate(p.datum) : p.zeit ? p.zeit + ' Uhr' : ''}</span>${ptxt(p) || p.schon ? `<span class="mute full">${esc([ptxt(p), p.schon ? 'schon ' + md(sum(p.schon)) + ' h gearbeitet' : ''].filter(Boolean).join(', '))}</span>` : ''}${p.notiz ? `<span class="full txt">${esc(p.notiz)}</span>` : ''}<span class="row full">${`<button ${d ? '' : 'class="main" '}data-los="${esc(p.id)}">${p.schon ? 'Weiterführen' : 'Starten'}</button>`}${d ? '' : ziel?.id == p.id ? '<span>Unterwegs</span>' : `<button data-fahrt="${esc(p.id)}">Fahrt dorthin</button>`}${hatKarte(feld(p)) ? `<button data-karte="${esc(feld(p).id)}">Karte</button>` : ''}</span></div>`).join('')).join('') : '');
   $('sthead').textContent = l.length ? 'Andere Arbeit starten' : j ? 'Nächste Arbeit' : 'Neue Arbeit starten';
   $('b-start').textContent = j ? 'Beenden und neu starten' : 'Arbeit starten';
   const use = {}; for (const x of done()) if (x.user_id == X.id) use[x.arbeitId] = (use[x.arbeitId] || 0) + 1;
@@ -156,38 +176,39 @@ function erf() {
   if (!ws.some(w => w.id == sel)) pick(ws[0]?.id || '');
   put($('leer'), ws.length ? '' : `<div class="empty"><p>${CHEF ? 'Lege unter Betrieb zuerst Arbeiten und Maschinen an.' : 'Dein Chef hat noch keine Arbeiten angelegt.'}</p></div>`);
   fz = live(fz, 'maschine'); ge = live(ge, 'maschine');
-  $('s-arbeit').value = sname(sel) || 'Noch keine Arbeit'; $('s-fz').value = sname(fz) || PICK.f.ohne; $('s-ge').value = sname(ge) || PICK.g.ohne;
+  $('s-arbeit').value = sname(sel) || 'Noch keine Arbeit'; $('s-fz').value = sname(fz) || PICK.f.ohne; $('s-ge').value = sname(ge) || PICK.g.ohne; schlagFeld('s');
 }
 
 /* ---------- Auswahlliste: Suche, Anfangsbuchstaben, neu eintragen ---------- */
 const PICK = {
   kunde: { titel: 'Kunde', feld: 'kundeId', neu: 'Neuen Kunden anlegen', art: 'kunde' }, arbeit: { titel: 'Arbeit', feld: 'arbeitId', neu: 'Neue Arbeit anlegen', art: 'arbeit' },
-  f: { titel: 'Fahrzeug', feld: 'fzId', neu: 'Neues Fahrzeug anlegen', art: 'maschine', ohne: 'Ohne Fahrzeug' }, g: { titel: 'Gerät', feld: 'geId', neu: 'Neues Gerät anlegen', art: 'maschine', ohne: 'Ohne Gerät' }
+  f: { titel: 'Fahrzeug', feld: 'fzId', neu: 'Neues Fahrzeug anlegen', art: 'maschine', ohne: 'Ohne Fahrzeug' }, g: { titel: 'Gerät', feld: 'geId', neu: 'Neues Gerät anlegen', art: 'maschine', ohne: 'Ohne Gerät' }, schlag: { titel: 'Schlag', feld: 'schlagId', neu: 'Neuen Schlag anlegen', art: 'schlag', ohne: 'Ohne Schlag' }
 };
 let L = null;
 const glatt = s => (s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
 const anfang = n => { const c = glatt(n)[0] || '#'; return /[a-z]/.test(c) ? c.toUpperCase() : '#' };
 function pickAuf(el, start = '') {
-  const art = el.dataset.pick, p = PICK[art], alle = stamm(p.art).filter(m => p.art != 'maschine' || m.typ == art);
+  const art = el.dataset.pick, p = PICK[art], alle = art == 'schlag' ? el._l : stamm(p.art).filter(m => p.art != 'maschine' || m.typ == art);
   const zuletzt = [...new Set(done().filter(j => j.user_id == X.id).map(j => j[p.feld]))].map(i => alle.find(a => a.id == i)).filter(Boolean).slice(0, 4);
   L = { el, art, p, alle, zuletzt, lang: alle.length > 8 };
-  $('q-titel').textContent = p.titel + ' wählen'; $('q-text').value = start; $('q-text').placeholder = art == 'kunde' ? 'Suchen oder neuer Name' : 'Suchen'; $('q-text').setAttribute('aria-label', $('q-text').placeholder);
+  $('q-titel').textContent = p.titel + ' wählen'; $('q-text').value = start; $('q-text').placeholder = art == 'kunde' || art == 'schlag' ? 'Suchen oder neuer Name' : 'Suchen'; $('q-text').setAttribute('aria-label', $('q-text').placeholder);
   pickZeige(); el.setAttribute('aria-expanded', 'true'); $('pick').showModal(); $('q-list').scrollTop = 0;
   if (start || matchMedia('(hover:hover) and (pointer:fine)').matches) $('q-text').focus(); /* on a phone the keyboard stays closed until the search field is tapped */
 }
 function pickZeige() {
   const { art, p, alle, zuletzt, lang, el } = L, q = glatt($('q-text').value), roh = $('q-text').value.trim();
-  const z = (a, x = '') => `<button type="button" class="item" data-q="${esc(a.id)}"${x}${same(a.name, el.value) ? ' aria-current="true"' : ''}><b>${esc(a.name)}</b></button>`;
+  const z = (a, x = '') => `<button type="button" class="item" data-q="${esc(a.id)}"${x}${same(a.name, el.value) ? ' aria-current="true"' : ''}><b>${esc(a.name)}</b>${a.ha != null ? `<span class="r">${nf(a.ha)} ha</span>` : ''}</button>`;
   const l = q ? alle.filter(a => glatt(a.name).includes(q)).sort((a, b) => glatt(b.name).startsWith(q) - glatt(a.name).startsWith(q)) : [...alle].sort((a, b) => (anfang(a.name) == '#') - (anfang(b.name) == '#')); let bu = '';
   $('q-list').innerHTML = (!q && p.ohne ? z({ id: '', name: p.ohne }) : '') + (!q && lang && zuletzt.length ? '<p class="day">Zuletzt</p>' + zuletzt.map(a => z(a)).join('') + '<p class="day">Alle</p>' : '') +
     (l.map(a => { const b = anfang(a.name), neu = !q && b != bu; bu = b; return z(a, neu ? ` data-abc="${b}"` : '') }).join('') || `<p class="mute" style="padding:12px 0">${q ? 'Nichts gefunden.' : 'Noch nichts angelegt.'}</p>`);
   $('q-abc').hidden = !!q || !lang; $('q-abc').innerHTML = [...new Set(l.map(a => anfang(a.name)))].map(b => `<button type="button" data-abc="${b}">${b}</button>`).join('');
-  const frei = art == 'kunde' && roh && !alle.some(a => same(a.name, roh));
-  $('q-neu').textContent = frei ? '+ „' + roh + '“ neu eintragen' : '+ ' + p.neu; $('q-neu').hidden = !(frei || (art == 'kunde' ? !q : CHEF)); $('q-neu')._frei = frei ? roh : '';
+  const frei = (art == 'kunde' || art == 'schlag') && roh && !alle.some(a => same(a.name, roh));
+  $('q-neu').textContent = frei ? '+ „' + roh + '“ ' + (art == 'kunde' ? 'neu ' : '') + 'eintragen' : '+ ' + p.neu; $('q-neu').hidden = !(frei || (art == 'kunde' ? !q : art == 'schlag' ? CHEF && !q && el.id[0] == 's' : CHEF)); $('q-neu')._frei = frei ? roh : '';
 }
 function pickNimm(id, name) {
   const { el, art } = L; $('pick').close();
-  if (art == 'kunde') { el.value = name; el.dispatchEvent(new Event('input', { bubbles: true })) } else if (art == 'arbeit') pick(id); else if (art == 'f') fz = id; else ge = id;
+  if (art == 'schlag') { const n = L.alle.find(a => a.id == id && id), h = $(el.id[0] + '-ha'); if (n) { if (n.ha != null) h.value = show(n.ha) } else if (el._s && h.value == show(el._s.ha)) h.value = '' }
+  if (art == 'kunde' || art == 'schlag') { el.value = name; el.dispatchEvent(new Event('input', { bubbles: true })) } else if (art == 'arbeit') pick(id); else if (art == 'f') fz = id; else ge = id;
   $('s-err').textContent = ''; render();
 }
 const pickId = id => pickNimm(id, id ? sname(id) : '');
@@ -265,6 +286,7 @@ function betr() {
     einl.map(e => `<div class="item"><b>${esc(e.name)}</b><button data-code="${esc(e.code)}">Code zeigen</button><span class="mute">Eingeladen, noch nicht angemeldet</span></div>`).join(''));
   const fremd = [...new Map(jobs().filter(j => j.kunde && !stamm('kunde').some(k => k.id == j.kundeId || same(k.name, j.kunde))).map(j => [j.kunde.toLowerCase(), j.kunde])).values()];
   put($('kl'), fremd.map(n => `<div class="item"><b>${esc(n)}</b><button data-uek="${esc(n)}">Übernehmen</button><span class="mute">Von einem Mitarbeiter eingetragen</span></div>`).join('') + (stamm('kunde').map(k => z(k, [k.ort, k.tel].filter(Boolean).join(', '))).join('') || '<p class="mute">Noch keine Kunden angelegt.</p>'));
+  put($('sl'), gruppen(stamm('schlag').map(s => ({ ...s, k: sname(s.kundeId) || 'Ohne Kunde' })).sort((a, b) => a.k.localeCompare(b.k, 'de')), s => s.k).map(([k, l]) => `<p class="day">${esc(k)}</p>` + l.map(s => z(s, [s.ha != null ? nf(s.ha) + ' ha' : '', hatKarte(s) ? '' : 'noch ohne Karte', s.notiz].filter(Boolean).join(', '))).join('')).join('') || '<p class="mute">Noch keine Schläge angelegt. Du kannst sie auf dem Luftbild antippen, die Fläche rechnet die App aus.</p>');
   put($('ml'), [['f', 'Fahrzeuge'], ['g', 'Geräte']].map(([a, t]) => `<p class="day">${t}</p>` + (stamm('maschine').filter(m => m.typ == a).map(m => z(m, '')).join('') || '<p class="mute">Noch nichts angelegt.</p>')).join(''));
   put($('al'), stamm('arbeit').map(w => z(w, mtxt(w))).join('') || '<p class="mute">Noch keine Arbeiten angelegt.</p>');
   if (document.activeElement != $('c-firma')) $('c-firma').value = firma();
@@ -326,6 +348,10 @@ $('login').addEventListener('submit', async e => {
 /* ---------- Was ist neu ----------
    Newest first. nr = number in sw.js, nur: 'chef' or 'ma' for lines of one app. Shown once after an update, later under "Was ist neu?" */
 const NEUES = [
+  { nr: 10, datum: '2026-12-29', punkte: [
+    { t: 'Schläge mit Karte', x: 'Unter Betrieb legst du Schläge für deine Kunden an. Feld auf dem Luftbild antippen, die App übernimmt Grenze und Hektar.', nur: 'chef' },
+    { t: 'Schlag wählen', x: 'Hat der Kunde Schläge, wählst du sie aus einer Liste und die Hektar stehen schon da. Ein anderer Name lässt sich weiter eintippen.' },
+    { t: 'Karte und Hinfahren', x: 'Bei geplanten und laufenden Arbeiten zeigt die App das Feld auf der Karte. „Hinfahren“ öffnet Google Maps.' }] },
   { nr: 9, datum: '2026-12-29', punkte: [
     { t: 'Was ist neu', x: 'Nach einer Änderung zeigt die App einmal dieses Fenster. Später findest du es unter ' + (CHEF ? 'Betrieb' : 'Konto') + ' bei „Was ist neu?“.' },
     { t: 'Auswahllisten', x: 'Kunde, Arbeit, Fahrzeug und Gerät wählst du unter Erfassen aus einer Liste. Mit einem Anfangsbuchstaben oder der Suche findest du schnell das Richtige.' },
@@ -357,7 +383,7 @@ const f = (id, l, v, x = '') => `<label ${x.includes('full') ? 'class="full"' : 
 const msel = (id, l, typ, v, alt) => { const o = stamm('maschine').filter(m => m.typ == typ); if (v && !o.some(m => m.id == v)) o.push({ id: v, name: sname(v, alt) }); return `<label>${l}<select id="${id}"><option value="">Ohne</option>${o.map(m => `<option value="${esc(m.id)}"${m.id == v ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>` };
 const vals = () => Object.fromEntries([...$('form').querySelectorAll('input,select,textarea')].map(e => [e.id, e.type == 'checkbox' ? e.checked : e.value]));
 const foot = (del, x = '', ok = 'Speichern') => `<p class="err" id="d-err" role="alert"></p><div class="foot row">${ok ? `<button class="main" type="submit">${ok}</button>` : ''}${x}<button type="button" data-close>Schließen</button>${del ? '<button type="button" class="del" data-del>Löschen</button>' : ''}</div>`;
-function open(d, h) { D = d; $('form').innerHTML = h; augen($('form')); if (!$('dlg').open) $('dlg').showModal(); $('dlg').scrollTop = 0; calc() }
+function open(d, h) { D = d; $('form').innerHTML = h; augen($('form')); if (!$('dlg').open) $('dlg').showModal(); $('dlg').scrollTop = 0; calc(); schlagFeld('j'); schlagFeld('a') }
 let xn = 0;
 const xrow = (e, std) => { const n = ++xn; return `<div class="two xr">${msel('xf-' + n, 'Fahrzeug ohne Fahrer', 'f', e.fzId, e.fz)}${msel('xg-' + n, 'Gerät dazu', 'g', e.geId, e.ge)}${std ? f('xh-' + n, 'Stunden (leer = wie Arbeitszeit)', e.min == null ? '' : show(Math.round(e.min / .6) / 100), 'inputmode="decimal" placeholder="z. B. 3,5"') : ''}<button type="button" data-xweg>Entfernen</button></div>` };
 const xfeld = (l, std) => `<div class="full"><div id="x-list">${(l || []).map(e => xrow(e, std)).join('')}</div><button type="button" data-xneu="${std ? 1 : ''}">+ Maschine ohne Fahrer</button><p class="mute small" style="margin-top:6px">Zum Beispiel, wenn der Kunde sie selbst fährt. Es zählt nur die Maschine, kein Lohn.</p></div>`;
@@ -394,7 +420,7 @@ function savePlan(v, { id, p }) {
   if (!k) throw Error('Bitte einen Kunden eintragen.'); if (!a) throw Error('Bitte eine Arbeit wählen.'); if (Number.isNaN(ha)) throw Error('Fläche: bitte eine Zahl eingeben, zum Beispiel 4,5.');
   const kid = p.kundeId && same(k, kname(p)) ? p.kundeId : kundeId(k);
   pwer = v['a-wer']; pday = v['a-datum'];
-  X.setze('auftraege', id, { user_id: pwer, deleted: false, data: { datum: pday, zeit: v['a-zeit'], kundeId: kid, kunde: sname(kid, k), arbeitId: a, arbeit: sname(a, p.arbeit), fzId: v['a-fz'], fahrzeug: v['a-fz'] && sname(v['a-fz'], p.fahrzeug), geId: v['a-ge'], geraet: v['a-ge'] && sname(v['a-ge'], p.geraet), extra: xread(), schlag: v['a-schlag'].trim(), flaeche: ha, notiz: v['a-notiz'].trim() } });
+  X.setze('auftraege', id, { user_id: pwer, deleted: false, data: { datum: pday, zeit: v['a-zeit'], kundeId: kid, kunde: sname(kid, k), arbeitId: a, arbeit: sname(a, p.arbeit), fzId: v['a-fz'], fahrzeug: v['a-fz'] && sname(v['a-fz'], p.fahrzeug), geId: v['a-ge'], geraet: v['a-ge'] && sname(v['a-ge'], p.geraet), extra: xread(), schlag: v['a-schlag'].trim(), schlagId: p.schlag == v['a-schlag'].trim() && p.kundeId == kid && p.schlagId || sfind(kid, v['a-schlag']), flaeche: ha, notiz: v['a-notiz'].trim() } });
 }
 function kundeId(name) {
   const k = stamm('kunde').find(k => same(k.name, name)); if (k) return k.id;
@@ -425,15 +451,87 @@ function readJob() {
   return n;
 }
 function calc() { const c = $('j-calc'); if (!c) return; try { const n = readJob(); c.textContent = 'Arbeitszeit: ' + md(mins(n)) + ' h (' + dez(mins(n)) + ' Stunden)' } catch { c.textContent = 'Die Arbeitszeit erscheint, sobald Beginn und Ende stimmen.' } }
-const ART = { kunde: 'Kunde', maschine: 'Maschine', arbeit: 'Arbeit' };
+const ART = { kunde: 'Kunde', maschine: 'Maschine', arbeit: 'Arbeit', schlag: 'Schlag' };
 function openSt(art, id, wahl, typ = 'f') {
-  const r = id ? X.S.stamm[id].data : {}, neu = { kunde: 'Neuer Kunde', maschine: 'Neue Maschine', arbeit: 'Neue Arbeit' }[art];
-  open({ kind: 'st', art, id: id || art[0] + '-' + uid(), wahl }, `<h2>${id ? ART[art] + ' ändern' : neu}</h2><div class="two">${f('x-name', 'Name', r.name, 'full')}` + {
+  const r = id ? X.S.stamm[id].data : {}, neu = { kunde: 'Neuer Kunde', maschine: 'Neue Maschine', arbeit: 'Neue Arbeit', schlag: 'Neuer Schlag' }[art];
+  open({ kind: 'st', art, id: id || (art == 'schlag' ? 'sl' : art[0]) + '-' + uid(), wahl, geo: { g: r.g || [], zu: r.zu || null } }, `<h2>${id ? ART[art] + ' ändern' : neu}</h2><div class="two">${f('x-name', 'Name', r.name, 'full')}` + {
     kunde: f('x-ort', 'Anschrift', r.ort, 'full') + f('x-tel', 'Telefon', r.tel, 'full type="tel"') + (r.ort ? `<p class="full">${mapA(r.ort, 'Anschrift in Google Maps öffnen')}</p>` : ''),
     maschine: `<label class="full">Art<select id="x-typ"><option value="f">Fahrzeug (fährt selbst)</option><option value="g"${(r.typ || typ) == 'g' ? ' selected' : ''}>Gerät (wird angebaut)</option></select></label>`,
     arbeit: msel('x-fz', 'Übliches Fahrzeug', 'f', id ? r.fzId : wahl ? fz : '') + msel('x-ge', 'Übliches Gerät', 'g', id ? r.geId : wahl ? ge : '')
+    , schlag: f('x-kunde', 'Kunde', r.kundeId ? sname(r.kundeId) : wahl ? $('s-kunde').value : '', 'full ' + pickA('kunde') + ' placeholder="Kunden wählen oder neu eintragen"') +
+      `<div class="full"><div id="x-map" hidden></div><button type="button" id="x-feld" data-feldwahl style="width:100%"></button></div>` + f('x-ha', 'Fläche in ha', show(r.ha), 'full inputmode="decimal" placeholder="z. B. 4,5"') +
+      `<label class="full">Hinweis für den Fahrer<textarea id="x-notiz" rows="2" placeholder="z. B. Zufahrt von Norden, am Graben weich">${esc(r.notiz)}</textarea></label>`
   }[art] + '</div>' + foot(id));
+  if (art == 'schlag') klein2();
 }
+let mini = null;
+function klein2() {
+  const { g, zu } = D.geo, da = g.length || zu; mini?.weg(); mini = null; $('x-map').hidden = !da; $('x-feld').textContent = da ? 'Auf der Karte ändern' : 'Feld auf der Karte wählen';
+  if (da) { mini = Karte($('x-map'), { fest: true }); mini.wahl = g; mini.zu = zu; mini.zeige([...g.flatMap(p => p[0]), ...(zu ? [zu] : [])]) }
+}
+
+/* ---------- Karte: ansehen (Fahrer) und Feld wählen (Chef) ---------- */
+let K = null, orte = null;
+const KL = 'lohnbuch-karte', ladeOrte = async () => orte ||= await fetch('orte.json').then(r => r.json()).then(o => o.o.map(a => ({ name: a[0], c: [a[1], a[2]], in: a[3] == null ? '' : o.g[a[3]], s: glatt(a[0]) }))).catch(() => null);
+function karteAuf(titel, o) { K?.k.weg(); $('k-titel').textContent = titel; $('k-ort').value = ''; $('k-orte').innerHTML = ''; $('kdlg').classList.toggle('sehen', !!o.fest); $('k-such').hidden = $('k-modus').hidden = !!o.nur; const k = Karte($('k-karte'), o); $('kdlg').showModal(); return k }
+$('kdlg').addEventListener('close', () => { K?.k.weg(); K = null });
+$('k-schl').onclick = () => $('kdlg').close();
+function karteZeigen(id) {
+  const s = X.S.stamm[id]?.data; if (!hatKarte(s)) return; const k = karteAuf(s.name, { nur: true }); K = { k };
+  k.wahl = s.g || []; k.zu = s.zu; k.zeige([...k.wahl.flatMap(p => p[0]), ...(s.zu ? [s.zu] : [])]);
+  $('k-text').innerHTML = `<b>${esc([sname(s.kundeId), s.ha != null ? nf(s.ha) + ' ha' : ''].filter(Boolean).join(', '))}</b>${s.notiz ? `<br>${esc(s.notiz)}` : ''}`; $('k-foot').innerHTML = hinA(s);
+}
+const haG = g => Math.round(g.reduce((a, p) => a + Karte.ha(p), 0) * 100) / 100;
+async function karteWaehlen() {
+  const kd = stamm('kunde').find(k => same(k.name, $('x-kunde').value)), d = D, nachbarn = kd ? stamm('schlag').filter(s => s.kundeId == kd.id && s.id != d.id && s.g?.length) : [];
+  const k = karteAuf($('x-name').value.trim() || 'Feld wählen', {
+    tippen: karteTipp, stand: s => { if (K) { K.stand = s; karteText() } }, bewegt: p => { try { localStorage.setItem(KL, JSON.stringify(p)) } catch {} }
+  });
+  K = { k, modus: 'feld', stand: '', sagt: '', start: JSON.stringify(D.geo.g), arten: new Map() }; k.felder = true; k.wahl = [...D.geo.g]; k.zu = D.geo.zu; k.andere = nachbarn.flatMap(s => s.g); karteText();
+  const pkt = [...k.wahl.flatMap(p => p[0]), ...(k.zu ? [k.zu] : [])]; let alt = null; try { alt = JSON.parse(localStorage.getItem(KL)) } catch {}
+  if (pkt.length) return k.zeige(pkt); if (nachbarn.length) return k.hin(Karte.mitte(nachbarn[0].g));
+  if (alt?.mitte) k.hin(alt.mitte, alt.z);
+  /* the village from the address is looked up in our own list, the address goes nowhere */
+  const o = kd?.ort && await ladeOrte(), w = o && glatt(kd.ort.split(',').at(-1).replace(/\d+/g, '')), t = w && (o.find(x => x.s == w) || o.find(x => x.s.startsWith(w))); if (t && K?.k == k && !k.wahl.length) k.hin(t.c, 14.7);
+}
+function karteText() {
+  const { k, modus, stand, sagt } = K, n = k.wahl.length;
+  for (const b of $('k-modus').children) b.setAttribute('aria-pressed', b.dataset.modus == modus);
+  const tipp = modus == 'zeichnen' ? (k.punkte.length < 3 ? 'Tippe die Ecken des Feldes der Reihe nach an.' : 'Alle Ecken gesetzt? Dann auf „Fläche fertig“ tippen.') : modus == 'zufahrt' ? 'Tippe auf die Stelle, an der man auf das Feld fährt.' :
+    stand == 'weit' ? 'Zoome näher heran, dann erscheinen die Feldgrenzen.' : stand == 'laedt' ? 'Feldgrenzen werden geladen.' : stand == 'fehler' ? 'Die Feldgrenzen laden gerade nicht. Versuche es in einer Minute noch einmal oder zeichne selbst.' : n ? 'Weitere Felder antippen oder ein gewähltes wieder abwählen.' : 'Tippe auf das Feld.';
+  const art = n == 1 ? K.arten.get(k.wahl[0]) : '';
+  $('k-text').innerHTML = `<b>${n ? esc([n > 1 ? n + ' Flächen' : '', nf(haG(k.wahl)) + ' ha', art].filter(Boolean).join(', ')) : 'Noch kein Feld gewählt'}${k.zu ? ', Zufahrt gesetzt' : ''}</b><br>${esc(sagt || tipp)}`;
+  $('k-foot').innerHTML = modus == 'zeichnen' ? `<button type="button" class="main" data-k="fertig"${k.punkte.length < 3 ? ' disabled' : ''}>Fläche fertig</button><button type="button" data-k="zurueck"${k.punkte.length ? '' : ' disabled'}>Punkt zurück</button>` : `<button type="button" class="main" data-k="ok">Übernehmen</button>${modus == 'zufahrt' && k.zu ? '<button type="button" data-k="ohne">Zufahrt entfernen</button>' : ''}`;
+}
+function karteTipp(c) {
+  const { k } = K; K.sagt = '';
+  if (K.modus == 'zufahrt') k.zu = c; else if (K.modus == 'zeichnen') k.punkte.push(c);
+  else {
+    const i = k.wahl.findIndex(p => Karte.drin(p, c)), f = i < 0 && k.nah() && k.feldBei(c);
+    if (i >= 0) k.wahl.splice(i, 1); else if (f) { k.wahl.push(f.p); K.arten.set(f.p, f.art) } else if (K.stand == 'da') K.sagt = 'Hier ist keine Feldgrenze hinterlegt. Tippe daneben oder zeichne das Feld selbst.';
+  }
+  k.male(); karteText();
+}
+$('k-modus').onclick = e => { const m = e.target.dataset.modus; if (!m) return; K.modus = m; K.sagt = ''; K.k.punkte = []; K.k.male(); karteText() };
+$('k-foot').onclick = e => {
+  const a = e.target.dataset.k; if (!a) return; const { k } = K; K.sagt = '';
+  if (a == 'zurueck') k.punkte.pop(); if (a == 'ohne') k.zu = null;
+  if (a == 'fertig') {
+    if (Karte.kreuzt(k.punkte)) K.sagt = 'Die Linien kreuzen sich. Nimm den letzten Punkt zurück und tippe die Ecken der Reihe nach an.';
+    else { const p = [k.punkte], m = Karte.mitte([p]); k.wahl = k.wahl.filter(w => !Karte.drin(w, m) && !Karte.drin(p, Karte.mitte([w]))); k.wahl.push(p); k.punkte = []; K.modus = 'feld' } /* a drawn part replaces the whole field below it */
+  }
+  if (a == 'ok') {
+    const neu = JSON.stringify(k.wahl) != K.start; D.geo = { g: k.wahl, zu: k.zu }; if (neu) $('x-ha').value = k.wahl.length ? show(haG(k.wahl)) : ''; $('kdlg').close(); return klein2();
+  }
+  k.male(); karteText();
+};
+$('k-ort').oninput = async () => {
+  const q = glatt($('k-ort').value), o = q.length > 1 && await ladeOrte(); if (glatt($('k-ort').value) != q) return;
+  const l = o ? o.filter(x => x.s.includes(q)).sort((a, b) => (b.s == q) - (a.s == q) || b.s.startsWith(q) - a.s.startsWith(q)).slice(0, 6) : [];
+  $('k-orte').innerHTML = l.map(x => `<button type="button" class="item" data-c="${x.c}"><b>${esc(x.name)}</b><span class="r mute">${esc(x.in)}</span></button>`).join('') || (q.length > 1 ? `<p class="mute">${o ? 'Diesen Ort kennt die App nicht. Versuche den Nachbarort.' : 'Die Ortsliste lädt nicht.'}</p>` : '');
+};
+$('k-orte').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; $('k-orte').innerHTML = ''; $('k-ort').value = ''; $('k-ort').blur(); K.k.hin(b.dataset.c.split(',').map(Number)) };
+$('k-ort').onkeydown = e => { if (e.key == 'Enter') { e.preventDefault(); $('k-orte').querySelector('button')?.click() } };
 function openCode(code, name) {
   const link = location.href.replace(/[^/]*(#.*)?$/, '') + 'index.html#einladung=' + code, text = `Hallo ${name}, hier ist dein Zugang zum Lohnbuch: ${link}\nEinladungscode: ${code}`;
   open({ kind: 'code', text, code }, `<h2>Zugang für ${esc(name)}</h2><p class="code">${esc(code)}</p><p>Schick den Link an ${esc(name)}. Dort legt sich jeder sein Konto mit eigenem Passwort selbst an. Der Code gilt 14 Tage und nur einmal.</p><label style="margin-top:12px">Nachricht<textarea id="e-text" rows="4" readonly>${esc(text)}</textarea></label>` + foot(false, `<button type="button" class="main" data-teilen>${navigator.share ? 'Teilen' : 'Kopieren'}</button><button type="button" class="del" data-zurueck>Einladung löschen</button>`, ''));
@@ -444,15 +542,18 @@ $('form').addEventListener('submit', async e => {
     if (kind == 'job') {
       const n = readJob(), k = v['j-kunde'].trim();
       if (!(n.kundeId && same(k, kname(n)))) { n.kundeId = kundeId(k); n.kunde = k }
+      if (!(n.schlagId && n.schlag == D.j.schlag && n.kundeId == D.j.kundeId)) n.schlagId = sfind(n.kundeId, n.schlag);
       saveJob(id, n); if (!n.laeuft) mon = n.datum.slice(0, 7);
-      if (D.neu) { for (const i of ['s-kunde', 's-schlag', 's-ha', 's-von']) $(i).value = '' }
+      if (D.neu) { for (const i of ['s-kunde', 's-schlag', 's-ha', 's-von']) $(i).value = ''; schlagFeld('s') }
     }
     if (kind == 'plan') savePlan(v, D);
     if (kind == 'st') {
       const name = v['x-name'].trim(); if (!name) throw Error('Bitte einen Namen eintragen.');
-      if (stamm(art).some(r => r.id != id && same(r.name, name))) throw Error('Diesen Namen gibt es schon.');
-      X.setze('stamm', id, { art, deleted: false, data: art == 'kunde' ? { name, ort: v['x-ort'].trim(), tel: v['x-tel'].trim() } : art == 'maschine' ? { name, typ: v['x-typ'] } : { name, fzId: v['x-fz'], geId: v['x-ge'] } });
-      if (D.wahl) { if (art == 'kunde') $('s-kunde').value = name; if (art == 'arbeit') pick(id); if (art == 'maschine') v['x-typ'] == 'f' ? fz = id : ge = id; render() }
+      const sk = art == 'schlag' && v['x-kunde'].trim(), sh = art == 'schlag' ? num(v['x-ha']) : null;
+      if (sk === '') throw Error('Bitte einen Kunden wählen.'); if (Number.isNaN(sh)) throw Error('Fläche: bitte eine Zahl eingeben, zum Beispiel 4,5.');
+      if (stamm(art).some(r => r.id != id && same(r.name, name) && (!sk || same(sname(r.kundeId), sk)))) throw Error(sk ? 'Diesen Schlag gibt es bei dem Kunden schon.' : 'Diesen Namen gibt es schon.');
+      X.setze('stamm', id, { art, deleted: false, data: art == 'kunde' ? { name, ort: v['x-ort'].trim(), tel: v['x-tel'].trim() } : art == 'maschine' ? { name, typ: v['x-typ'] } : art == 'schlag' ? { name, kundeId: kundeId(sk), ha: sh, notiz: v['x-notiz'].trim(), ...D.geo } : { name, fzId: v['x-fz'], geId: v['x-ge'] } });
+      if (D.wahl) { if (art == 'kunde') $('s-kunde').value = name; if (art == 'schlag') { $('s-kunde').value = sk; $('s-schlag').value = name; $('s-ha').value = show(sh) } if (art == 'arbeit') pick(id); if (art == 'maschine') v['x-typ'] == 'f' ? fz = id : ge = id; render() }
     }
     if (kind == 'ein') { const name = v['e-name'].trim(); if (!name) throw Error('Bitte einen Namen eintragen.'); const c = await X.rpc('einladung_anlegen', { p_name: name }); ladeEinl(); return openCode(c, name) }
     if (kind == 'ma') {
@@ -463,10 +564,10 @@ $('form').addEventListener('submit', async e => {
     $('dlg').close(); toast('Gespeichert');
   } catch (x) { say(x.message) }
 });
-$('form').addEventListener('input', e => { if (/^[ja]-arbeit$/.test(e.target.id)) { const w = X.S.stamm[e.target.value]?.data, a = e.target.id[0]; if (w) { $(a + '-fz').value = live(w.fzId, 'maschine'); $(a + '-ge').value = live(w.geId, 'maschine') } } calc() });
+$('form').addEventListener('input', e => { if (/^[ja]-arbeit$/.test(e.target.id)) { const w = X.S.stamm[e.target.value]?.data, a = e.target.id[0]; if (w) { $(a + '-fz').value = live(w.fzId, 'maschine'); $(a + '-ge').value = live(w.geId, 'maschine') } } calc(); schlagFeld('j'); schlagFeld('a') });
 $('form').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if ('close' in d) $('dlg').close();
+  if ('close' in d) $('dlg').close(); if ('feldwahl' in d) karteWaehlen();
   if ('xneu' in d) $('x-list').insertAdjacentHTML('beforeend', xrow({}, d.xneu)); if ('xweg' in d) { b.closest('.xr').remove(); calc() }
   if ('resume' in d) { if (active()) return $('d-err').textContent = 'Es läuft schon eine andere Arbeit.'; saveJob(D.id, D.prev); $('dlg').close(); tab = 'erf'; render() }
   if ('del' in d) { const t = { job: 'einsaetze', plan: 'auftraege' }[D.kind] || 'stamm', id = D.id; X.setze(t, id, { deleted: true }); $('dlg').close(); toast('Gelöscht', () => X.setze(t, id, { deleted: false })) }
@@ -479,7 +580,7 @@ let tt; function toast(m, undo, was = 'Rückgängig') { clearTimeout(tt); const 
 const beendet = (j, now) => ({ ...j, laeuft: false, bis: now, pauseMs: (j.pauseMs || 0) + (j.pauseSeit ? now - j.pauseSeit : 0), pauseSeit: null });
 function draft() {
   const w = stamm('arbeit').find(x => x.id == sel) || {}, k = $('s-kunde').value.trim(), kd = stamm('kunde').find(x => same(x.name, k));
-  return { user_id: X.id, datum: day(), von: null, bis: null, pauseMs: 0, pauseSeit: null, laeuft: false, kundeId: kd?.id || '', kunde: kd?.name || k, arbeitId: w.id || '', arbeit: w.name || '', fzId: fz, fahrzeug: sname(fz), geId: ge, geraet: sname(ge), schlag: $('s-schlag').value.trim(), flaeche: num($('s-ha').value) || null, notiz: '', abgerechnet: '' };
+  return { user_id: X.id, datum: day(), von: null, bis: null, pauseMs: 0, pauseSeit: null, laeuft: false, kundeId: kd?.id || '', kunde: kd?.name || k, arbeitId: w.id || '', arbeit: w.name || '', fzId: fz, fahrzeug: sname(fz), geId: ge, geraet: sname(ge), schlag: $('s-schlag').value.trim(), schlagId: sfind(kd?.id, $('s-schlag').value), flaeche: num($('s-ha').value) || null, notiz: '', abgerechnet: '' };
 }
 function beginne(j, von = Date.now()) {
   const alt = active(); if (alt) { const { id, ...x } = alt; saveJob(id, beendet(x, von)) }
@@ -489,7 +590,7 @@ function beginne(j, von = Date.now()) {
 function los(id, fahrt) {
   const p = offen().find(p => p.id == id); if (!p || Date.now() - losUm < 1200) return; losUm = Date.now(); /* a double tap must not start the next order too */
   const { kundeId, kunde, arbeitId, fzId, geId } = p, j = { user_id: X.id, bis: null, pauseMs: 0, pauseSeit: null, kundeId, kunde, fzId, fahrzeug: sname(fzId, p.fahrzeug), geId, geraet: sname(geId, p.geraet), notiz: '', abgerechnet: '' };
-  beginne(fahrt ? { ...j, arbeitId: '', arbeit: FAHRT, schlag: '', flaeche: null, fahrtZu: id } : { ...j, arbeitId, arbeit: sname(arbeitId, p.arbeit), schlag: p.schlag, flaeche: rest(p), extra: p.extra || [], auftragId: id });
+  beginne(fahrt ? { ...j, arbeitId: '', arbeit: FAHRT, schlag: '', flaeche: null, fahrtZu: id } : { ...j, arbeitId, arbeit: sname(arbeitId, p.arbeit), schlag: p.schlag, schlagId: p.schlagId || '', flaeche: rest(p), extra: p.extra || [], auftragId: id });
 }
 $('b-start').onclick = () => {
   const say = t => $('s-err').textContent = t; say('');
@@ -501,7 +602,7 @@ $('b-start').onclick = () => {
   if (alt && von < (alt.pauseSeit || alt.von)) return say('Der Beginn liegt vor dem Ende der laufenden Arbeit. Beende sie bitte zuerst.');
   const j = draft(); if (!j.kundeId) j.kundeId = kundeId(j.kunde);
   beginne(j, von);
-  for (const i of ['s-kunde', 's-schlag', 's-ha', 's-von']) $(i).value = '';
+  for (const i of ['s-kunde', 's-schlag', 's-ha', 's-von']) $(i).value = ''; schlagFeld('s');
 };
 
 $('ctl').onclick = e => {
@@ -540,7 +641,7 @@ document.addEventListener('click', async e => {
   if (d.job) openJob(d.job); if (d.neu) openSt(d.neu, null, 'wahl' in d, d.typ); if (d.st) openSt(X.S.stamm[d.st].art, d.st);
   if (d.mf) { mf = d.mf; render() } if (d.heute) { mf = d.heute; mon = day().slice(0, 7); tab = 'std'; render(); scrollTo(0, 0) }
   if (d.wen) { wen = d.wen; render(); scrollTo(0, 0) } if ('back' in d) { wen = null; render() }
-  if (d.uek) { kundeId(d.uek); toast('Als Kunde übernommen') }
+  if (d.karte) karteZeigen(d.karte); if (d.uek) { kundeId(d.uek); toast('Als Kunde übernommen') }
   if (d.erl) { X.setze('notizen', d.erl, { erledigt: true }); toast('Erledigt', () => X.setze('notizen', d.erl, { erledigt: false })) } if (d.ndel) { X.setze('notizen', d.ndel, { deleted: true }); toast('Gelöscht', () => X.setze('notizen', d.ndel, { deleted: false })) }
   if (d.code) openCode(d.code, einl.find(x => x.code == d.code)?.name || '');
   if (d.ma) { const m = X.S.mitglieder[d.ma]; open({ kind: X.DEMO ? 'fest' : 'ma', id: d.ma }, `<h2>${esc(m.name)}</h2><div class="two">${f('p-name', 'Name', m.name, 'full')}${d.ma == X.id ? '' : `<label class="chk full"><input type="checkbox" id="p-aktiv"${m.aktiv ? ' checked' : ''}>Darf die App benutzen</label><p class="mute small full">Ohne Häkchen ist der Zugang gesperrt. Die erfassten Stunden bleiben erhalten.</p>`}</div>` + foot(false, '', X.DEMO ? '' : 'Speichern')) }

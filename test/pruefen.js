@@ -1,10 +1,12 @@
 /* Was gerade geprüft werden soll. Bei jeder neuen Testfassung anpassen: Fassung hochzählen, Punkte austauschen. */
 window.PRUEFEN = {
-  fassung: 'Test 5',
-  text: 'Neu: Nach einer Änderung zeigt die App einmal ein Fenster „Was ist neu?“.',
+  fassung: 'Test 6',
+  text: 'Neu: Schläge mit Luftbild, Feldgrenzen und Hektar.',
   punkte: [
-    { id: 't5-einmal', titel: 'Fenster kommt einmal', wie: 'Beim ersten Öffnen erscheint „Was ist neu?“. Auf „Verstanden“ tippen, App schließen und neu öffnen: Es darf nicht noch einmal kommen.' },
-    { id: 't5-knopf', titel: 'Später nachlesen', wie: 'Chef-App: Betrieb, Mein Konto. Mitarbeiter-App: Konto. Dort auf „Was ist neu?“ tippen.' },
-    { id: 't5-text', titel: 'Ist der Text verständlich?', wie: 'Sind Länge und Wortwahl so richtig für Ove und die Mitarbeiter?' }
+    { id: 't6-antippen', titel: 'Schlag anlegen', wie: 'Chef-App: Betrieb, Schläge, „Neuer Schlag“. Name und Kunde eintragen, dann „Feld auf der Karte wählen“, Ort suchen und das Feld antippen.' },
+    { id: 't6-zeichnen', titel: 'Selbst zeichnen und Zufahrt', wie: 'In der Karte auf „Selbst zeichnen“ tippen und die Ecken setzen. Danach „Zufahrt setzen“ probieren.' },
+    { id: 't6-waehlen', titel: 'Schlag auswählen', wie: 'Unter Erfassen den Kunden „Hof Musterfeld“ wählen, dann auf Schlag tippen. Die Hektar tragen sich von selbst ein. In der Planung geht es genauso.' },
+    { id: 't6-fahrer', titel: 'Karte für den Fahrer', wie: 'Mitarbeiter-App: Bei einem geplanten Auftrag auf „Karte“ tippen, dann „Hinfahren“. Am besten am Handy.' },
+    { id: 't6-bedienung', titel: 'Bedienung am Handy', wie: 'Karte mit einem Finger schieben, mit zwei Fingern vergrößern. Trifft man die Felder gut?' }
   ]
 };

@@ -12,12 +12,20 @@ const notiere = t => { if (fehler.length < 20) fehler.push(new Date().toLocaleTi
 addEventListener('error', e => notiere((e.message || 'Fehler') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')));
 addEventListener('unhandledrejection', e => notiere(e.reason?.message || String(e.reason)));
 
-/* ---------- Beispieldaten, alles erfunden ---------- */
+/* ---------- Beispieldaten, alles erfunden ----------
+   Die Grenzen sind beliebige Flächen aus den offenen Landesdaten (© GeoBasis-DE/LVermGeo SH/CC BY 4.0), Namen und Kunden dazu sind ausgedacht */
+const SCHLAEGE = [
+  ['k1', 'Mühlenfeld', 12.69, 'Am Südrand weicher Boden', [[54.1752,9.65322],[54.17522,9.65327],[54.17657,9.65114],[54.1768,9.64981],[54.17682,9.64982],[54.17769,9.64443],[54.17765,9.64441],[54.17592,9.6455],[54.17543,9.64666],[54.17366,9.65338],[54.17375,9.65454]], [54.17765,9.64441]],
+  ['k2', 'Am Deich', 5.54, '', [[54.19756,9.63976],[54.19746,9.64024],[54.19736,9.64104],[54.19732,9.64148],[54.19748,9.6414],[54.19764,9.6423],[54.1979,9.64357],[54.2,9.6421],[54.19971,9.64031],[54.19969,9.64032],[54.19849,9.63939],[54.19765,9.63911]], null],
+  ['k3', 'Lange Wende', 3.22, '', [[54.20004,9.64753],[54.20069,9.64803],[54.20165,9.64528],[54.20059,9.64458],[54.19976,9.64396],[54.19963,9.64415],[54.19991,9.64595],[54.20002,9.6471]], null],
+  ['k3', 'Kirchenacker', 3.29, '', [[54.1951,9.63179],[54.19571,9.63279],[54.19774,9.62884],[54.19784,9.62872],[54.19749,9.62849],[54.19644,9.62947],[54.19485,9.63091]], null]
+];
 function beispiel() {
   const S = { stamm: {}, einsaetze: {}, notizen: {}, auftraege: {}, mitglieder: { 'test-ma2': { user_id: 'test-ma2', name: 'Test Aushilfe', rolle: 'ma', aktiv: true } } };
   const p2 = n => String(n).padStart(2, '0'), tag = n => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) };
   const st = (id, art, data) => S.stamm[id] = { id, art, data, deleted: false, ts: 1 };
   st('firma', 'firma', { name: 'Lohnbetrieb Muster (TEST)' });
+  SCHLAEGE.forEach(([kundeId, name, ha, notiz, ring, zu], i) => st('sl' + (i + 1), 'schlag', { kundeId, name, ha, notiz, g: [[ring]], zu }));
   st('k1', 'kunde', { name: 'Hof Musterfeld', ort: 'Musterweg 1, Musterdorf', tel: '' }); 'Adlerhof,Birkenhof,Buchenhof,Eichenhof,Erlenhof,Fuchsbau,Heidehof,Kastanienhof,Lindenhof,Mühlenhof,Rosenhof,Sonnenhof,Tannenhof,Überlandhof,Wiesenhof,Ziegelhof'.split(',').forEach((name, i) => st('k' + (10 + i), 'kunde', { name, ort: '', tel: '' })); st('k2', 'kunde', { name: 'Hof Beispiel', ort: '', tel: '' }); st('k3', 'kunde', { name: 'Gut Probe', ort: '', tel: '' });
   for (const [id, name, typ] of [['f1', 'Mähdrescher', 'f'], ['f2', 'Fendt 818', 'f'], ['f3', 'Fendt 615', 'f'], ['g1', 'Grubber', 'g'], ['g2', 'Pflug', 'g'], ['g3', 'Kurzscheibenegge', 'g'], ['g4', 'Drainagespüler', 'g'], ['g5', 'Dücker', 'g'], ['g6', 'Güllefass', 'g'], ['g7', 'Kipper', 'g'], ['g8', 'Mulcher', 'g'], ['g9', 'Sämaschine', 'g'], ['g10', 'Walze', 'g']]) st(id, 'maschine', { name, typ });
   for (const [id, name, fzId, geId] of [['a1', 'Dreschen', 'f1', ''], ['a2', 'Grubbern', 'f2', 'g1'], ['a3', 'Pflügen', 'f2', 'g2'], ['a4', 'Drainage spülen', 'f3', 'g4']]) st(id, 'arbeit', { name, fzId, geId });
@@ -30,12 +38,12 @@ function beispiel() {
   e('test-ma2', -1, '08:00', '14:00', 45, daten('k3', 'a3', 'Lange Wende', 6.4)); e('test-chef', -2, '09:00', '11:30', 0, daten('k1', 'a4', '', null));
   e('test-ma', -3, '07:00', '15:00', 60, daten('k3', 'a1', 'Kirchenacker', 15), { data: { extra: [{ fzId: 'f3', fz: 'Fendt 615', geId: 'g3', ge: 'Kurzscheibenegge', min: 210 }] } });
   e('test-ma2', -5, '08:30', '12:30', 0, daten('k2', 'a2', 'Hinterm Hof', 5)); e('test-ma', -32, '08:00', '17:00', 60, daten('k1', 'a3', 'Mühlenfeld', 9), { abg: tag(-20) });
-  auf('p-t1', 'test-ma', 0, '08:00', daten('k1', 'a2', 'Mühlenfeld', 12.5), 'Zufahrt von Norden'); auf('p-t2', 'test-ma', 0, '13:00', daten('k2', 'a1', 'Am Deich', 8)); auf('p-t3', 'test-ma', 1, '', daten('k3', 'a3', 'Kirchenacker', 15)); auf('p-t4', 'test-chef', 0, '10:00', daten('k3', 'a4', '', null));
+  auf('p-t1', 'test-ma', 0, '08:00', daten('k1', 'a2', 'Mühlenfeld', 12.69), 'Zufahrt von Norden'); auf('p-t2', 'test-ma', 0, '13:00', daten('k2', 'a1', 'Am Deich', 5.54)); auf('p-t3', 'test-ma', 1, '', daten('k3', 'a3', 'Kirchenacker', 3.29)); auf('p-t4', 'test-chef', 0, '10:00', daten('k3', 'a4', '', null));
   S.notizen['n-t1'] = { id: 'n-t1', user_id: 'test-ma', text: 'Messer am Schneidwerk wechseln', erledigt: false, deleted: false, ts: Date.now() };
   return S;
 }
 /* new samples of a later test version are added to existing test data once */
-const STAND = '4', da = lies(DK, null);
+const STAND = '5', da = lies(DK, null);
 if (!da) merke(DK, beispiel()); else if (localStorage.getItem('lohnbuch-test-stand') != STAND) { da.stamm = { ...beispiel().stamm, ...da.stamm }; merke(DK, da) }
 try { localStorage.setItem('lohnbuch-test-stand', STAND) } catch {}
 
