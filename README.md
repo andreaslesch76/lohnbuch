@@ -40,4 +40,4 @@ Das Repository ist öffentlich. Keine Namen, Kunden, Stunden oder Fotos hineinle
 - Gesperrte Mitarbeiter verlieren den Zugriff, ihre Stunden bleiben erhalten.
 - Kostenlose Supabase-Projekte werden nach längerer Zeit ohne Nutzung angehalten und müssen dann im Dashboard wieder gestartet werden. Automatische Sicherungen sind dort nicht enthalten, deshalb regelmäßig CSV speichern.
 - Für die Daten der Mitarbeiter ist der Betrieb verantwortlich.
-- Nach Änderungen an den Dateien in `sw.js` die Nummer in `lohnbuch-v8` erhöhen.
+- Nach Änderungen an den Dateien in `sw.js` die Nummer in `lohnbuch-v9` erhöhen.
