@@ -27,7 +27,8 @@ function beispiel() {
   st('firma', 'firma', { name: 'Lohnbetrieb Muster (TEST)' });
   SCHLAEGE.forEach(([kundeId, name, ha, notiz, ring, zu], i) => st('sl' + (i + 1), 'schlag', { kundeId, name, ha, notiz, g: [[ring]], zu }));
   st('k1', 'kunde', { name: 'Hof Musterfeld', ort: 'Düsternbrooker Weg 70, 24105 Kiel' /* public building (Landeshaus), so that the link to Google Maps finds something */, tel: '' }); 'Adlerhof,Birkenhof,Buchenhof,Eichenhof,Erlenhof,Fuchsbau,Heidehof,Kastanienhof,Lindenhof,Mühlenhof,Rosenhof,Sonnenhof,Tannenhof,Überlandhof,Wiesenhof,Ziegelhof'.split(',').forEach((name, i) => st('k' + (10 + i), 'kunde', { name, ort: '', tel: '' })); st('k2', 'kunde', { name: 'Hof Beispiel', ort: '', tel: '' }); st('k3', 'kunde', { name: 'Gut Probe', ort: '', tel: '' });
-  for (const [id, name, typ] of [['f1', 'Mähdrescher', 'f'], ['f2', 'Fendt 818', 'f'], ['f3', 'Fendt 615', 'f'], ['g1', 'Grubber', 'g'], ['g2', 'Pflug', 'g'], ['g3', 'Kurzscheibenegge', 'g'], ['g4', 'Drainagespüler', 'g'], ['g5', 'Dücker', 'g'], ['g6', 'Güllefass', 'g'], ['g7', 'Kipper', 'g'], ['g8', 'Mulcher', 'g'], ['g9', 'Sämaschine', 'g'], ['g10', 'Walze', 'g']]) st(id, 'maschine', { name, typ });
+  for (const [id, name, typ] of [['f1', 'Mähdrescher', 'f'], ['f2', 'Fendt 818', 'f'], ['f3', 'Fendt 615', 'f'], ['g1', 'Grubber', 'g'], ['g2', 'Pflug', 'g'], ['g3', 'Kurzscheibenegge', 'g'], ['g4', 'Drainagespüler', 'g'], ['g5', 'Dücker', 'g'], ['g6', 'Güllefass', 'g'], ['g7', 'Kipper', 'g'], ['g8', 'Mulcher', 'g'], ['g9', 'Sämaschine', 'g'], ['g10', 'Walze', 'g']]) st(id, 'maschine', id == 'g10' ? { name, typ } : { name, typ, gbr: '' });
+  st('gbr-t1', 'firma', { name: 'Muster GbR', hoefe: 'Eigener Hof, Hof Beispiel, Gut Probe' }); st('g11', 'maschine', { name: 'Spritze', typ: 'g', gbr: 'gbr-t1' });
   for (const [id, name, fzId, geId] of [['a1', 'Dreschen', 'f1', ''], ['a2', 'Grubbern', 'f2', 'g1'], ['a3', 'Pflügen', 'f2', 'g2'], ['a4', 'Drainage spülen', 'f3', 'g4']]) st(id, 'arbeit', { name, fzId, geId });
   Object.assign(S.stamm.f1.data, { zst: 1480, zts: Date.now() - 40 * 864e5, wart: [{ was: 'Ölwechsel', alle: 250, art: 'h', bei: 1240 }, { was: 'Hauptuntersuchung', alle: 24, art: 'm', am: tag(-500) }] });
   Object.assign(S.stamm.f2.data, { zst: 3420, zts: Date.now() - 40 * 864e5, wart: [{ was: 'Ölwechsel', alle: 500, art: 'h', bei: 3100 }, { was: 'Abschmieren', alle: 50, art: 'h', bei: 3400 }] });
@@ -61,8 +62,8 @@ function beispiel() {
   return S;
 }
 /* new samples of a later test version are added to existing test data once */
-const STAND = '8', da = lies(DK, null);
-if (!da) merke(DK, beispiel()); else if (localStorage.getItem('lohnbuch-test-stand') != STAND) { const b = beispiel(); da.stamm = { ...b.stamm, ...da.stamm }; if (da.stamm.k1.data.ort == 'Musterweg 1, Musterdorf') da.stamm.k1.data.ort = b.stamm.k1.data.ort; da.einsaetze = { ...b.einsaetze, ...da.einsaetze }; for (const id of ['f1', 'f2']) if (da.stamm[id].data && !da.stamm[id].data.wart) da.stamm[id].data = { ...b.stamm[id].data, ...da.stamm[id].data }; merke(DK, da) }
+const STAND = '9', da = lies(DK, null);
+if (!da) merke(DK, beispiel()); else if (localStorage.getItem('lohnbuch-test-stand') != STAND) { const b = beispiel(); da.stamm = { ...b.stamm, ...da.stamm }; if (da.stamm.k1.data.ort == 'Musterweg 1, Musterdorf') da.stamm.k1.data.ort = b.stamm.k1.data.ort; da.einsaetze = { ...b.einsaetze, ...da.einsaetze }; for (const id of ['f1', 'f2']) if (da.stamm[id].data && !da.stamm[id].data.wart) da.stamm[id].data = { ...b.stamm[id].data, ...da.stamm[id].data }; for (const [id, r] of Object.entries(b.stamm)) if (r.data.gbr === '' && da.stamm[id].data && da.stamm[id].data.gbr == null) da.stamm[id].data.gbr = ''; merke(DK, da) }
 try { localStorage.setItem('lohnbuch-test-stand', STAND) } catch {}
 
 /* ---------- Oberfläche ---------- */

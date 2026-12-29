@@ -50,9 +50,27 @@ const tagN = d => { const [y, m, t] = d.split('-'); return new Date(+y, m - 1, +
 /* break between two jobs: only a clock on this device, it is no working time and ends with the next start */
 /* ---------- Maschinen: Auswertung, Doppelplanung, Wartung ---------- */
 const mids = p => [p.fzId, p.geId, ...(p.extra || []).flatMap(e => [e.fzId, e.geId])].filter(Boolean);
+/* owner of a machine: '' = own farm, id = partnership (stamm, art firma, id gbr-...), missing = not decided yet */
+const gbrs = () => stamm('firma').filter(g => g.id.startsWith('gbr-'));
+const besitz = m => gbrs().length ? m.gbr === '' ? 'Eigener Hof' : gbrs().find(g => g.id == m.gbr)?.name || 'Noch nicht zugeordnet' : '';
+const gbrM = id => stamm('maschine').filter(m => m.gbr == id);
+function gbrDaten(name, hoefe, id) {
+  if (!name) throw Error('Bitte einen Namen für die GbR eintragen.');
+  if (gbrs().some(g => g.id != id && same(g.name, name))) throw Error('Diese GbR gibt es schon.');
+  return { name, hoefe };
+}
+function besitzFeld(m, alt) {
+  const l = gbrs(), da = m.gbr === '' || l.some(g => g.id == m.gbr), offen = l.length && !da;
+  return `<label class="full">Gehört<select id="x-gbr">${offen ? '<option value="?">Bitte wählen</option>' : ''}<option value="">Eigener Hof</option>${l.map(g => `<option value="${esc(g.id)}"${g.id == m.gbr ? ' selected' : ''}>${esc(g.name)}${g.hoefe ? ' (' + esc(g.hoefe) + ')' : ''}</option>`).join('')}<option value="neu">+ Neue GbR anlegen</option></select></label><div class="two full" id="x-gneu" hidden>${gbrFelder({})}</div>`;
+}
+const gbrFelder = g => f('x-gname', 'Name der GbR', g.name, 'full maxlength="60" placeholder="z. B. Muster GbR"') + f('x-ghoefe', 'Beteiligte Höfe', g.hoefe, 'full maxlength="120" placeholder="z. B. Hof A, Hof B, Hof C"');
+function openGbr(id) {
+  const l = id ? gbrM(id) : [];
+  open({ kind: 'gbr', id: id || 'gbr-' + uid() }, `<h2>${id ? 'GbR ändern' : 'Neue GbR'}</h2><div class="two">${gbrFelder(id ? X.S.stamm[id].data : {})}</div>${id ? `<p class="mute" style="margin-top:12px">${l.length ? 'Maschinen: ' + esc(l.map(m => m.name).join(', ')) : 'Noch keine Maschine zugeordnet. Das geht bei jeder Maschine im Feld „Gehört“.'}</p>` : ''}` + foot(id));
+}
 /* what each machine did: hours of the job, for machines without driver their own hours. The area belongs to the main machines only */
 function leistung(l) {
-  const m = new Map(), dazu = (id, alt, min, ha, j) => { const k = id || (alt || '').trim().toLowerCase(); if (!k) return; const e = m.get(k) || { name: sname(id, alt), min: 0, ha: 0, jobs: new Set() }; e.min += min; e.ha += ha; e.jobs.add(j.id); m.set(k, e) };
+  const m = new Map(), dazu = (id, alt, min, ha, j) => { const k = id || (alt || '').trim().toLowerCase(); if (!k) return; const e = m.get(k) || { id, name: sname(id, alt), min: 0, ha: 0, jobs: new Set() }; e.min += min; e.ha += ha; e.jobs.add(j.id); m.set(k, e) };
   for (const j of l) { const t = mins(j), ha = j.flaeche || 0; dazu(j.fzId, j.fahrzeug, t, ha, j); dazu(j.geId, j.geraet, t, ha, j); for (const e of j.extra || []) { dazu(e.fzId, e.fz, e.min ?? t, 0, j); dazu(e.geId, e.ge, e.min ?? t, 0, j) } }
   return [...m.values()].sort((a, b) => b.min - a.min);
 }
@@ -206,6 +224,7 @@ const SEITEN = {
   <div class="block"><div class="head">${klapp('kl', 'Kunden')}<button data-neu="kunde">Neuer Kunde</button></div><p class="mute" id="kl-n"></p><div id="kl" hidden></div></div>
   <div class="block"><div class="head">${klapp('sl', 'Schläge')}<button data-neu="schlag">Neuer Schlag</button></div><div id="sl" hidden></div></div>
   <div class="block"><div class="head">${klapp('ml', 'Maschinen')}<button data-neu="maschine">Neue Maschine</button></div><div id="ml" hidden></div></div>
+  <div class="block"><div class="head">${klapp('gl', 'Gemeinschaften (GbR)')}<button data-gneu>Neue GbR</button></div><div id="gl" hidden></div></div>
   <div class="block"><div class="head">${klapp('al', 'Arbeiten')}<button data-neu="arbeit">Neue Arbeit</button></div><div id="al" hidden></div></div>
   <div class="block"><div class="head">${klapp('mw', 'Auswertung je Maschine')}</div><div id="mw" hidden><label>Zeitraum<select id="mw-z"></select></label><div id="mw-l" style="margin-top:14px"></div></div></div>
   <div class="block"><h2>Datensicherung</h2><p id="si-am" style="margin:8px 0"></p><p class="mute" style="margin-bottom:12px">Die Datei enthält alle Stunden, Kunden, Maschinen und Namen. Bewahre sie so auf, dass kein Fremder darankommt, am besten zusätzlich auf einem USB-Stick.</p><div id="si-pc"><button class="main" data-sichern>Sicherung speichern</button><label style="margin-top:14px">Fehlendes aus einer Sicherung zurückholen<input id="i-sich" type="file" accept=".json,application/json"></label></div><p id="si-handy" class="mute">Speichern geht in der Chef-App am PC.</p></div>
@@ -303,7 +322,7 @@ function pickAuf(el, start = '') {
 }
 function pickZeige() {
   const { art, p, alle, zuletzt, lang, el } = L, q = glatt($('q-text').value), roh = $('q-text').value.trim();
-  const z = (a, x = '') => `<button type="button" class="item" data-q="${esc(a.id)}"${x}${same(a.name, el.value) ? ' aria-current="true"' : ''}><b>${esc(a.name)}</b>${a.ha != null ? `<span class="r">${nf(a.ha)} ha</span>` : ''}</button>`;
+  const z = (a, x = '') => `<button type="button" class="item" data-q="${esc(a.id)}"${x}${same(a.name, el.value) ? ' aria-current="true"' : ''}><b>${esc(a.name)}</b>${a.ha != null ? `<span class="r">${nf(a.ha)} ha</span>` : ''}${a.gbr && p.art == 'maschine' ? `<span class="mute">${esc(besitz(a))}</span>` : ''}</button>`;
   const l = q ? alle.filter(a => glatt(a.name).includes(q)).sort((a, b) => glatt(b.name).startsWith(q) - glatt(a.name).startsWith(q)) : [...alle].sort((a, b) => (anfang(a.name) == '#') - (anfang(b.name) == '#')); let bu = '';
   $('q-list').innerHTML = (!q && p.ohne ? z({ id: '', name: p.ohne }) : '') + (!q && lang && zuletzt.length ? '<p class="day">Zuletzt</p>' + zuletzt.map(a => z(a)).join('') + '<p class="day">Alle</p>' : '') +
     (l.map(a => { const b = anfang(a.name), neu = !q && b != bu; bu = b; return z(a, neu ? ` data-abc="${b}"` : '') }).join('') || `<p class="mute" style="padding:12px 0">${q ? 'Nichts gefunden.' : 'Noch nichts angelegt.'}</p>`);
@@ -417,9 +436,9 @@ function betr() {
   if (!mwz) mwz = js[0] || day().slice(0, 4);
   put($('mw-z'), (js.length ? js : [mwz]).map(y => `<option value="${y}">Jahr ${y}</option>` + ms.filter(m => m.startsWith(y)).map(m => `<option value="${m}">${monat(m)}</option>`).join('')).join('')); $('mw-z').value = mwz; if ($('mw-z').selectedIndex < 0) $('mw-z').value = mwz = js[0] || day().slice(0, 4);
   const lei = leistung(fertig.filter(j => j.datum.startsWith(mwz)));
-  put($('mw-l'), lei.map(e => `<div class="item"><b>${esc(e.name)}</b><b class="r">${md(e.min)} h</b><span class="mute">${e.jobs.size} ${e.jobs.size == 1 ? 'Einsatz' : 'Einsätze'}</span><span class="r mute">${e.ha ? nf(e.ha) + ' ha' : ''}</span></div>`).join('') || '<p class="mute">In diesem Zeitraum ist nichts erfasst.</p>');
+  put($('mw-l'), lei.map(e => `<div class="item"><b>${esc(e.name)}</b><b class="r">${md(e.min)} h</b><span class="mute">${[X.S.stamm[e.id] ? esc(besitz(X.S.stamm[e.id].data)) : '', e.jobs.size + (e.jobs.size == 1 ? ' Einsatz' : ' Einsätze')].filter(Boolean).join(', ')}</span><span class="r mute">${e.ha ? nf(e.ha) + ' ha' : ''}</span></div>`).join('') || '<p class="mute">In diesem Zeitraum ist nichts erfasst.</p>');
   $('si-am').textContent = letzteS() ? 'Letzte Sicherung: ' + dDate(letzteS()) : 'Es gibt noch keine Sicherung.'; $('si-pc').hidden = !amPC(); $('si-handy').hidden = amPC();
-  const zahl = { mw: lei.length, tl: team().length, kl: stamm('kunde').length, sl: stamm('schlag').length, ml: stamm('maschine').length, al: stamm('arbeit').length };
+  const zahl = { mw: lei.length, tl: team().length, kl: stamm('kunde').length, sl: stamm('schlag').length, ml: stamm('maschine').length, gl: gbrs().length, al: stamm('arbeit').length };
   for (const b of document.querySelectorAll('[data-klapp]')) { const id = b.dataset.klapp, auf = aufgeklappt.includes(id); b.setAttribute('aria-expanded', auf); b.querySelector('.zahl').textContent = zahl[id]; $(id).hidden = !auf }
   const z = (r, unter, rechts = 'Ändern') => `<button class="item" data-st="${esc(r.id)}"><b>${esc(r.name)}</b><span class="r mute">${rechts}</span><span class="mute">${esc(unter)}</span></button>`;
   put($('tl'), team().map(m => `<button class="item" data-ma="${esc(m.user_id)}"><b>${esc(m.name)}</b><span class="r ${m.aktiv ? 'mute' : 'miss'}">${m.aktiv ? 'Ändern' : 'Gesperrt'}</span><span class="mute">${m.rolle == 'chef' ? 'Chef' : 'Mitarbeiter'}</span></button>`).join('') +
@@ -430,7 +449,8 @@ function betr() {
   $('kl-n').textContent = fremd.length && !aufgeklappt.includes('kl') ? fremd.length + ' von Mitarbeitern eingetragen, noch nicht übernommen' : '';
   put($('kl'), fremd.map(n => `<div class="item"><b>${esc(n)}</b><button data-uek="${esc(n)}">Übernehmen</button><span class="mute">Von einem Mitarbeiter eingetragen</span></div>`).join('') + (stamm('kunde').map(k => z(k, [k.ort, k.tel].filter(Boolean).join(', '))).join('') || '<p class="mute">Noch keine Kunden angelegt.</p>'));
   put($('sl'), gruppen(stamm('schlag').map(s => ({ ...s, k: sname(s.kundeId) || 'Ohne Kunde' })).sort((a, b) => a.k.localeCompare(b.k, 'de')), s => s.k).map(([k, l]) => `<p class="day">${esc(k)}</p>` + l.map(s => z(s, [s.ha != null ? nf(s.ha) + ' ha' : '', hatKarte(s) ? '' : 'noch ohne Karte', s.notiz].filter(Boolean).join(', '))).join('')).join('') || '<p class="mute">Noch keine Schläge angelegt. Du kannst sie auf dem Luftbild antippen, die Fläche rechnet die App aus.</p>');
-  put($('ml'), [['f', 'Fahrzeuge'], ['g', 'Geräte']].map(([a, t]) => `<p class="day">${t}</p>` + (stamm('maschine').filter(m => m.typ == a).map(m => { const w = faellig(m)[0]; return z(m, [m.zts && m.zst ? 'Zähler etwa ' + std0(zaehler(m)) : '', w ? w.was + ' ' + w.text : ''].filter(Boolean).join(', ')) }).join('') || '<p class="mute">Noch nichts angelegt.</p>')).join(''));
+  put($('ml'), [['f', 'Fahrzeuge'], ['g', 'Geräte']].map(([a, t]) => `<p class="day">${t}</p>` + (stamm('maschine').filter(m => m.typ == a).map(m => { const w = faellig(m)[0]; return z(m, [besitz(m), m.zts && m.zst ? 'Zähler etwa ' + std0(zaehler(m)) : '', w ? w.was + ' ' + w.text : ''].filter(Boolean).join(', ')) }).join('') || '<p class="mute">Noch nichts angelegt.</p>')).join(''));
+  put($('gl'), gbrs().map(g => `<button class="item" data-gst="${esc(g.id)}"><b>${esc(g.name)}</b><span class="r mute">Ändern</span><span class="mute">${esc([g.hoefe, gbrM(g.id).length == 1 ? '1 Maschine' : gbrM(g.id).length + ' Maschinen'].filter(Boolean).join(', '))}</span></button>`).join('') || '<p class="mute">Noch keine GbR angelegt. Gehört eine Maschine mehreren Höfen zusammen, legst du die GbR hier an und wählst sie dann bei der Maschine aus.</p>');
   put($('al'), stamm('arbeit').map(w => z(w, mtxt(w))).join('') || '<p class="mute">Noch keine Arbeiten angelegt.</p>');
   if (document.activeElement != $('c-firma')) $('c-firma').value = firma();
 }
@@ -493,6 +513,7 @@ $('login').addEventListener('submit', async e => {
 const NEUES = [
   { nr: 11, datum: '2026-12-29', punkte: [
     { t: 'Füllhilfe', x: 'Unter Erfassen rechnet die Füllhilfe aus Fläche, Menge je Hektar und Fassgröße aus, wie viele Füllungen du brauchst und was in die letzte kommt.' },
+    { t: 'Wem gehört die Maschine?', x: 'Bei jeder Maschine wählst du unter „Gehört“ den eigenen Hof oder eine GbR. Die GbR mit ihren Höfen legst du unter Betrieb an.', nur: 'chef' },
     { t: 'Datensicherung', x: 'Unter Betrieb speicherst du am PC alle Daten als Datei. Die Übersicht erinnert dich einmal im Monat. Fehlt einmal etwas, holst du es aus der Datei zurück.', nur: 'chef' },
     { t: 'Auswertung je Maschine', x: 'Unter Betrieb siehst du Stunden, Hektar und Einsätze jeder Maschine, für einen Monat oder das ganze Jahr.', nur: 'chef' },
     { t: 'Wartung', x: 'Bei jeder Maschine legst du eigene Abstände fest, nach Betriebsstunden oder Monaten, auch mehrere. Was fällig wird, steht in der Übersicht.', nur: 'chef' },
@@ -621,7 +642,7 @@ function openSt(art, id, wahl, typ = 'f') {
   const r = id ? X.S.stamm[id].data : {}, neu = { kunde: 'Neuer Kunde', maschine: 'Neue Maschine', arbeit: 'Neue Arbeit', schlag: 'Neuer Schlag' }[art];
   open({ kind: 'st', art, id: id || (art == 'schlag' ? 'sl' : art[0]) + '-' + uid(), wahl, geo: { g: r.g || [], zu: zuf(r) } }, `<h2>${id ? ART[art] + ' ändern' : neu}</h2><div class="two">${f('x-name', 'Name', r.name, 'full')}` + {
     kunde: f('x-ort', 'Anschrift', r.ort, 'full') + f('x-tel', 'Telefon', r.tel, 'full type="tel"') + (r.ort ? `<p class="full">${mapA(r.ort, 'Anschrift in Google Maps öffnen')}</p>` : ''),
-    maschine: `<label class="full">Art<select id="x-typ"><option value="f">Fahrzeug (fährt selbst)</option><option value="g"${(r.typ || typ) == 'g' ? ' selected' : ''}>Gerät (wird angebaut)</option></select></label>` + wartFeld({ ...r, id }),
+    maschine: `<label class="full">Art<select id="x-typ"><option value="f">Fahrzeug (fährt selbst)</option><option value="g"${(r.typ || typ) == 'g' ? ' selected' : ''}>Gerät (wird angebaut)</option></select></label>` + besitzFeld(r) + wartFeld({ ...r, id }),
     arbeit: msel('x-fz', 'Übliches Fahrzeug', 'f', id ? r.fzId : wahl ? fz : '') + msel('x-ge', 'Übliches Gerät', 'g', id ? r.geId : wahl ? ge : '')
     , schlag: f('x-kunde', 'Kunde', r.kundeId ? sname(r.kundeId) : wahl ? $('s-kunde').value : '', 'full ' + pickA('kunde') + ' placeholder="Kunden wählen oder neu eintragen"') +
       `<div class="full"><div id="x-map" hidden></div><button type="button" id="x-feld" data-feldwahl style="width:100%"></button></div>` + f('x-ha', 'Fläche in ha', show(r.ha), 'full inputmode="decimal" placeholder="z. B. 4,5"') +
@@ -716,12 +737,16 @@ $('form').addEventListener('submit', async e => {
       const name = v['x-name'].trim(); if (!name) throw Error('Bitte einen Namen eintragen.');
       const sk = art == 'schlag' && v['x-kunde'].trim(), sh = art == 'schlag' ? num(v['x-ha']) : null;
       if (sk === '') throw Error('Bitte einen Kunden wählen.'); if (Number.isNaN(sh)) throw Error('Fläche: bitte eine Zahl eingeben, zum Beispiel 4,5.');
-      if (stamm(art).some(r => r.id != id && same(r.name, name) && (!sk || same(sname(r.kundeId), sk)))) throw Error(sk ? 'Diesen Schlag gibt es bei dem Kunden schon.' : 'Diesen Namen gibt es schon.');
+      if (stamm(art).some(r => r.id != id && same(r.name, name) && (!sk || same(sname(r.kundeId), sk)))) throw Error(sk ? 'Diesen Schlag gibt es bei dem Kunden schon.' : art == 'maschine' ? 'Diesen Namen gibt es schon. Häng zum Beispiel den Besitzer an, damit die Fahrer die richtige Maschine wählen.' : 'Diesen Namen gibt es schon.');
       const wart = art == 'maschine' ? readWart({ ...X.S.stamm[id]?.data, id }) : null;
+      let gbr = v['x-gbr'];
+      if (gbr == '?') throw Error('Bitte wählen, wem die Maschine gehört.');
+      if (gbr == 'neu') { const g = gbrDaten(v['x-gname'].trim(), v['x-ghoefe'].trim()); gbr = 'gbr-' + uid(); X.setze('stamm', gbr, { art: 'firma', deleted: false, data: g }) }
       if (tab == 'betr') klappe({ kunde: 'kl', schlag: 'sl', maschine: 'ml', arbeit: 'al' }[art], true); /* show what was just saved */
-      X.setze('stamm', id, { art, deleted: false, data: art == 'kunde' ? { name, ort: v['x-ort'].trim(), tel: v['x-tel'].trim() } : art == 'maschine' ? { ...X.S.stamm[id]?.data, name, typ: v['x-typ'], ...wart } : art == 'schlag' ? { name, kundeId: kundeId(sk), ha: sh, notiz: v['x-notiz'].trim(), ...D.geo } : { name, fzId: v['x-fz'], geId: v['x-ge'] } });
+      X.setze('stamm', id, { art, deleted: false, data: art == 'kunde' ? { name, ort: v['x-ort'].trim(), tel: v['x-tel'].trim() } : art == 'maschine' ? { ...X.S.stamm[id]?.data, name, typ: v['x-typ'], gbr, ...wart } : art == 'schlag' ? { name, kundeId: kundeId(sk), ha: sh, notiz: v['x-notiz'].trim(), ...D.geo } : { name, fzId: v['x-fz'], geId: v['x-ge'] } });
       if (D.wahl) { if (art == 'kunde') $('s-kunde').value = name; if (art == 'schlag') { $('s-kunde').value = sk; $('s-schlag').value = name; $('s-ha').value = show(sh) } if (art == 'arbeit') pick(id); if (art == 'maschine') v['x-typ'] == 'f' ? fz = id : ge = id; render() }
     }
+    if (kind == 'gbr') { X.setze('stamm', id, { art: 'firma', deleted: false, data: gbrDaten(v['x-gname'].trim(), v['x-ghoefe'].trim(), id) }); klappe('gl', true); render() }
     if (kind == 'ein') { const name = v['e-name'].trim(); if (!name) throw Error('Bitte einen Namen eintragen.'); const c = await X.rpc('einladung_anlegen', { p_name: name }); ladeEinl(); return openCode(c, name) }
     if (kind == 'ma') {
       const name = v['p-name'].trim(); if (!name) throw Error('Bitte einen Namen eintragen.');
@@ -731,7 +756,7 @@ $('form').addEventListener('submit', async e => {
     $('dlg').close(); toast('Gespeichert');
   } catch (x) { say(x.message) }
 });
-$('form').addEventListener('change', e => { if (e.target.className == 'w-art') { const r = e.target.closest('.xr'), m = e.target.value == 'm'; r.querySelector('.w-bei').parentElement.hidden = m; r.querySelector('.w-am').parentElement.hidden = !m } });
+$('form').addEventListener('change', e => { if (e.target.id == 'x-gbr') { $('x-gneu').hidden = e.target.value != 'neu'; if (e.target.value == 'neu') $('x-gname').focus() } if (e.target.className == 'w-art') { const r = e.target.closest('.xr'), m = e.target.value == 'm'; r.querySelector('.w-bei').parentElement.hidden = m; r.querySelector('.w-am').parentElement.hidden = !m } });
 $('form').addEventListener('input', e => { if (D?.warn) { D.warn = ''; $('form').querySelector('[type=submit]').textContent = 'Speichern'; $('d-err').textContent = '' } if (/^[ja]-arbeit$/.test(e.target.id)) { const w = X.S.stamm[e.target.value]?.data, a = e.target.id[0]; if (w) { $(a + '-fz').value = live(w.fzId, 'maschine'); $(a + '-ge').value = live(w.geId, 'maschine') } } calc(); schlagFeld('j'); schlagFeld('a') });
 $('form').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
@@ -739,6 +764,7 @@ $('form').addEventListener('click', async e => {
   if ('wneu' in d) { $('w-list').insertAdjacentHTML('beforeend', wrow()); $('w-list').lastElementChild.querySelector('input').focus() }
   if ('xneu' in d) $('x-list').insertAdjacentHTML('beforeend', xrow({}, d.xneu)); if ('xweg' in d) { b.closest('.xr').remove(); calc() }
   if ('resume' in d) { if (active()) return $('d-err').textContent = 'Es läuft schon eine andere Arbeit.'; saveJob(D.id, D.prev); $('dlg').close(); tab = 'erf'; render() }
+  if ('del' in d && D.kind == 'gbr' && gbrM(D.id).length) return $('d-err').textContent = 'Dieser GbR gehören noch Maschinen. Ordne sie zuerst neu zu, dann kannst du die GbR löschen.';
   if ('del' in d) { const t = { job: 'einsaetze', plan: 'auftraege' }[D.kind] || 'stamm', id = D.id; X.setze(t, id, { deleted: true }); $('dlg').close(); toast('Gelöscht', () => X.setze(t, id, { deleted: false })) }
   if ('teilen' in d) { if (navigator.share) navigator.share({ text: D.text }).catch(() => {}); else copy(D.text) }
   if ('zurueck' in d) { try { await X.rest('einladungen?code=eq.' + D.code, { method: 'DELETE' }); $('dlg').close(); ladeEinl(); toast('Einladung gelöscht') } catch (x) { $('d-err').textContent = x.message } }
@@ -848,6 +874,7 @@ document.addEventListener('click', async e => {
   if (d.ajahr) { const y = +amon.slice(0, 4) + +d.ajahr + '', x = done().find(j => j.datum.startsWith(y)); amon = x ? x.datum.slice(0, 7) : y + amon.slice(4); wen = null; render() }
   if ('pdf' in d) pdf('Lohnarbeiten für ' + kname(rechL(wen)[0]) + ', ' + monat(amon), rechL(wen), j => j.arbeit);
   if ('copy' in d) copy(text(rechL(wen))); if ('csv' in d) csv(rechL(wen), 'Lohnarbeit ' + kname(rechL(wen)[0]) + ' ' + amon);
+  if ('gneu' in d) openGbr(); if (d.gst) openGbr(d.gst);
   if ('fuell' in d) fuellAuf();
   if ('sichern' in d) { b.disabled = true; try { await sichern() } finally { b.disabled = false } }
   if (d.wfertig) { const alt = X.S.stamm[d.wfertig].data, m = { ...alt, id: d.wfertig }, w = alt.wart[+d.wi]; X.setze('stamm', d.wfertig, { data: { ...alt, wart: alt.wart.map((x, i) => i != +d.wi ? x : x.art == 'm' ? { ...x, am: day() } : { ...x, bei: zaehler(m) }) } }); toast(w.was + ' erledigt', () => X.setze('stamm', d.wfertig, { data: { ...X.S.stamm[d.wfertig].data, wart: alt.wart } })) }

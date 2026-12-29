@@ -1,8 +1,9 @@
 /* Was gerade geprüft werden soll. Bei jeder neuen Testfassung anpassen: Fassung hochzählen, Punkte austauschen. */
 window.PRUEFEN = {
-  fassung: 'Test 22',
-  text: 'Neu in der Chef-App: Datensicherung, Auswertung je Maschine, Wartung und Warnung bei doppelter Planung. In beiden Apps: Füllhilfe.',
+  fassung: 'Test 23',
+  text: 'Neu in der Chef-App: Besitzer je Maschine (eigener Hof oder GbR), Datensicherung, Auswertung je Maschine, Wartung und Warnung bei doppelter Planung. In beiden Apps: Füllhilfe.',
   punkte: [
+    { id: 't23-gbr', titel: 'Wem gehört die Maschine?', wie: 'Chef-App: Betrieb, Maschinen. Die Spritze gehört der „Muster GbR“, die Walze ist noch nicht zugeordnet. Walze öffnen, bei „Gehört“ wählen und speichern. Unter „Gemeinschaften (GbR)“ eine zweite GbR anlegen und eine Maschine zuordnen.' },
     { id: 't22-fuellhilfe', titel: 'Füllhilfe', wie: 'Beide Apps: Erfassen, ganz unten „Füllhilfe“. Zum Beispiel 12,5 ha, 200 Liter je Hektar, 1.000 Liter Tank: Das ergibt 2 volle Füllungen und eine letzte mit 500 Litern. Bitte auch mit einem echten Beispiel nachrechnen.' },
     { id: 't21-titelbild', titel: 'Titelbild', wie: 'Chef-App: Unter Betrieb steht kein Titelbild mehr. Unter Erfassen ist am Bild unten rechts eine kleine Kamera, dort lässt sich das Foto ändern oder entfernen.' },
     { id: 't20-wartung', titel: 'Wartung', wie: 'Chef-App: In der Übersicht steht beim Mähdrescher eine fällige Wartung, „Erledigt“ antippen. Danach Betrieb, Maschinen, eine Maschine öffnen: Zählerstand eintragen, „+ Wartung“, eigenen Abstand in Stunden oder Monaten wählen und speichern.' },
