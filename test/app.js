@@ -550,6 +550,15 @@ render(); setInterval(tick, 1000);
   let neuPw = false; try { neuPw = await X.ausLink() } catch (x) { toast(x.message) }
   await X.laden(); if (neuPw && X.me) pwDlg(); if (X.me) ladeEinl();
 })();
-if ('serviceWorker' in navigator && location.protocol == 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+/* A new version (new number in sw.js) takes over by itself: reload once, but never while a dialog is open or something is typed in */
+if ('serviceWorker' in navigator && isSecureContext) {
+  const sw = navigator.serviceWorker; let war = !!sw.controller, neu = false;
+  const frisch = () => { if (neu && !document.querySelector('dialog[open]') && ![...document.querySelectorAll('#app input:not([type=file]):not(#c-firma),#app textarea,#login input')].some(i => i.offsetParent && i.value)) { neu = false; location.reload() } };
+  sw.addEventListener('controllerchange', () => { if (war) { neu = true; frisch() } war = true });
+  sw.register('sw.js').then(r => {
+    const schau = () => { if (!document.hidden) r.update().catch(() => {}) };
+    document.addEventListener('visibilitychange', schau); setInterval(schau, 10 * 60000); setInterval(frisch, 3000);
+  }).catch(() => {});
+}
 navigator.storage?.persist?.();
 }

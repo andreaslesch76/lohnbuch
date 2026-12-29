@@ -71,7 +71,7 @@ async function klick(e) {
   }
 }
 addEventListener('DOMContentLoaded', () => {
-  document.querySelector('.top h1').textContent += ' TEST';
+  document.querySelector('.top h1').textContent += ' ' + P.fassung;
   knopf = document.createElement('button'); knopf.id = 'tw'; knopf.type = 'button'; document.querySelector('.top').append(knopf); zeichen();
   dlg = document.createElement('dialog'); dlg.id = 'tdlg'; dlg.setAttribute('aria-label', 'Testversion'); document.body.append(dlg);
   knopf.onclick = () => { urteil = lies(UK, {}); zeige(); dlg.showModal(); dlg.scrollTop = 0 }; dlg.addEventListener('click', klick);
