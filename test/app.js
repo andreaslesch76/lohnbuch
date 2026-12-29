@@ -178,7 +178,20 @@ async function sichern() {
   const alles = X.DEMO || X.zustand == 'ok', b = { app: 'lohnbuch-sicherung', fassung: FASSUNG, erstellt: new Date().toISOString(), mitglieder: Object.values(X.S.mitglieder), ...Object.fromEntries(SICH.map(t => [t, Object.values(X.S[t])])) };
   lade(JSON.stringify(b), 'application/json', 'Lohnbuch Sicherung ' + day(), 'json');
   if (!alles) return toast('Keine Verbindung: Gesichert ist nur der Stand auf diesem Gerät. Bitte später wiederholen.');
-  X.setze('stamm', 'sicherung', { art: 'firma', deleted: false, data: { am: day() } }); toast('Sicherung liegt bei deinen Downloads');
+  X.setze('stamm', 'sicherung', { art: 'firma', deleted: false, data: { am: day() } }); merkeU({}); toast('Sicherung liegt bei deinen Downloads');
+}
+/* Work done on the PC: ask once whether to back it up, when billing is left or nothing happened for two minutes. "Später" rests for two hours */
+const UK = 'lohnbuch-ungesichert' + (X.DEMO ? '-test' : ''); let zuletztG = Date.now(), abrNeu = false;
+const ungesichert = () => { try { return JSON.parse(localStorage.getItem(UK)) || {} } catch { return {} } }, merkeU = v => { try { localStorage.setItem(UK, JSON.stringify(v)) } catch {} };
+if (CHEF) {
+  const setze = X.setze; X.setze = (...a) => { if (amPC() && a[1] != 'sicherung') { merkeU({ ...ungesichert(), neu: true }); abrNeu ||= tab == 'abr' } return setze(...a) };
+  for (const t of ['pointerdown', 'keydown']) document.addEventListener(t, () => zuletztG = Date.now(), true);
+  setInterval(() => { if (Date.now() - zuletztG > 12e4) sichFrage() }, 10000);
+}
+function sichFrage() {
+  const u = ungesichert(); if (!u.neu || Date.now() < (u.ruhe || 0) || !amPC() || document.hidden || $('app').hidden || document.querySelector('dialog[open]')) return;
+  abrNeu = false; merkeU({ ...u, ruhe: Date.now() + 72e5 });
+  open({ kind: 'frage', ja: () => { merkeU({ neu: true }); sichern() } }, `<h2>Daten jetzt sichern?</h2><p>Du hast seit der letzten Sicherung etwas geändert. Die Datei landet bei deinen Downloads.</p><p class="mute" style="margin-top:10px">${letzteS() ? 'Letzte Sicherung: ' + dDate(letzteS()) : 'Es gibt noch keine Sicherung.'}</p><p class="err" id="d-err" role="alert"></p><div class="foot row"><button class="main" type="submit">Jetzt sichern</button><button type="button" data-close>Später</button></div>`);
 }
 /* brings back what is missing altogether, never changes or revives an existing row */
 async function zurueckholen(file) {
@@ -551,7 +564,7 @@ const NEUES = [
     { t: 'Füllhilfe', x: 'Unter Erfassen rechnet die Füllhilfe aus Fläche, Menge je Hektar und Fassgröße aus, wie viele Füllungen du brauchst und was in die letzte kommt.' },
     { t: 'Wem gehört die Maschine?', x: 'Bei jeder Maschine wählst du unter „Gehört“ den eigenen Hof oder eine GbR. Die GbR mit ihren Höfen legst du unter Betrieb an.', nur: 'chef' },
     { t: 'Mit der GbR abrechnen', x: 'Der Kunde bekommt weiter eine Rechnung über den ganzen Einsatz. Lief eine GbR-Maschine mit, erinnert dich die App, die Nutzung extra mit der GbR abzurechnen. Unter Abrechnen stehen unten die Nutzungen je GbR, mit eigenem Haken, eigener PDF und einem Bericht für die anderen Teilhaber. Das alles gibt es nur am PC.', nur: 'chef' },
-    { t: 'Datensicherung', x: 'Unter Betrieb speicherst du am PC alle Daten als Datei. Die Übersicht erinnert dich einmal im Monat. Fehlt einmal etwas, holst du es aus der Datei zurück.', nur: 'chef' },
+    { t: 'Datensicherung', x: 'Unter Betrieb speicherst du am PC alle Daten als Datei. Hast du am PC etwas geändert oder abgerechnet, fragt die App danach, ob du sichern möchtest. Die Übersicht erinnert dich zusätzlich einmal im Monat. Fehlt einmal etwas, holst du es aus der Datei zurück.', nur: 'chef' },
     { t: 'Auswertung je Maschine', x: 'Unter Betrieb siehst du Stunden, Hektar und Einsätze jeder Maschine, für einen Monat oder das ganze Jahr.', nur: 'chef' },
     { t: 'Wartung', x: 'Bei jeder Maschine legst du eigene Abstände fest, nach Betriebsstunden oder Monaten, auch mehrere. Was fällig wird, steht in der Übersicht.', nur: 'chef' },
     { t: 'Doppelt verplant', x: 'Die Planung warnt, wenn eine Maschine am selben Tag schon bei einem anderen Fahrer oder zur gleichen Uhrzeit eingeplant ist.', nur: 'chef' },
@@ -895,7 +908,7 @@ if (CHEF) {
 document.addEventListener('click', async e => {
   const b = e.target.closest('button') || e.target.closest('tr[data-job]'); if (!b || $('form').contains(b)) return; const d = b.dataset;
   if (d.klapp) { klappe(d.klapp, !aufgeklappt.includes(d.klapp)); betr() }
-  if (d.t) { tab = d.t; wen = null; render(); scrollTo(0, 0); if (tab == 'betr') ladeEinl() }
+  if (d.t) { const fertig = tab == 'abr' && d.t != 'abr' && abrNeu; tab = d.t; wen = null; render(); scrollTo(0, 0); if (tab == 'betr') ladeEinl(); if (fertig) sichFrage() }
 
   if ('sneu' in d) { $('s-list').insertAdjacentHTML('beforeend', xrow({}, '', CHEF && fahrer())); $('s-list').lastElementChild.querySelector('select').focus() } if ('xweg' in d) b.closest('.xr').remove();
   if ('nach' in d) { if (tab == 'erf' && smit().length) $('s-err').textContent = 'Nachtragen geht für jeden Fahrer einzeln. Entferne bitte die Maschinen mit Fahrer und wähle ihn oben aus.'; else openJob('e-' + uid(), { j: { ...draft(), user_id: CHEF && (tab == 'std' ? mf : $('s-wer').value) || X.id } }) }

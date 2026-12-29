@@ -1,8 +1,9 @@
 /* Was gerade geprüft werden soll. Bei jeder neuen Testfassung anpassen: Fassung hochzählen, Punkte austauschen. */
 window.PRUEFEN = {
-  fassung: 'Test 24',
+  fassung: 'Test 25',
   text: 'Neu in der Chef-App: Besitzer je Maschine (eigener Hof oder GbR), getrennte Abrechnung mit der GbR, Datensicherung, Auswertung je Maschine, Wartung und Warnung bei doppelter Planung. In beiden Apps: Füllhilfe.',
   punkte: [
+    { id: 't25-sichern', titel: 'Nachfrage zum Sichern', wie: 'Chef-App am PC: Unter Abrechnen einen Kunden als abgerechnet markieren und danach einen anderen Reiter öffnen. Die App fragt, ob du sichern möchtest. Mit „Später“ fragt sie frühestens nach zwei Stunden wieder. Nach anderen Änderungen kommt die Frage, wenn du zwei Minuten nichts gemacht hast.' },
     { id: 't24-gbrabr', titel: 'Mit der GbR abrechnen', wie: 'Chef-App, nur am PC: Abrechnen, „Hof Musterfeld“ antippen. Unter der Summe steht der Hinweis zum Anhänger der „Muster GbR“. In der PDF für den Kunden steht davon nichts. Ganz unten bei „Mit der GbR abrechnen“ die GbR antippen, als abgerechnet markieren, die PDF und den „Bericht für Teilhaber“ ansehen. Der Bericht nennt keine Kunden. Am Handy ist von der GbR-Abrechnung nichts zu sehen. Der Haken beim Kunden bleibt davon unberührt.' },
     { id: 't23-gbr', titel: 'Wem gehört die Maschine?', wie: 'Chef-App: Betrieb, Maschinen. Die Spritze gehört der „Muster GbR“, die Walze ist noch nicht zugeordnet. Walze öffnen, bei „Gehört“ wählen und speichern. Unter „Gemeinschaften (GbR)“ eine zweite GbR anlegen und eine Maschine zuordnen.' },
     { id: 't22-fuellhilfe', titel: 'Füllhilfe', wie: 'Beide Apps: Erfassen, ganz unten „Füllhilfe“. Zum Beispiel 12,5 ha, 200 Liter je Hektar, 1.000 Liter Tank: Das ergibt 2 volle Füllungen und eine letzte mit 500 Litern. Bitte auch mit einem echten Beispiel nachrechnen.' },
