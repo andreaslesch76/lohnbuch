@@ -87,6 +87,7 @@ function schlagFeld(p) {
 
 /* ---------- Seiten ---------- */
 const IC = { plan: '<path d="M4 5h16v16H4zM4 10h16M8 2v5M16 2v5M8 15l3 3 5-5"/>', erf: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>', std: '<path d="M4 5h16v15H4zM4 10h16M8 2v5M16 2v5"/>', abr: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>', betr: '<path d="M3 21V10l9-6 9 6v11zM9 21v-7h6v7"/>', ueb: '<path d="M3 12l9-8 9 8M6 10v10h12V10"/><circle cx="12" cy="14" r="2"/>', not: '<path d="M5 3h14v14l-4 4H5zM9 8h6M9 12h6"/>', kto: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>' };
+const klapp = (id, t) => `<h2><button type="button" class="klapp" data-klapp="${id}" aria-expanded="false" aria-controls="${id}"><span>${t}</span> <span class="zahl"></span></button></h2>`;
 const TABS = CHEF ? [['ueb', 'Übersicht'], ['plan', 'Planung'], ['erf', 'Erfassen'], ['std', 'Stunden'], ['abr', 'Abrechnen'], ['betr', 'Betrieb']] : [['erf', 'Erfassen'], ['std', 'Stunden'], ['not', 'Notizen'], ['kto', 'Konto']];
 const SCENE = `<svg class="scene" viewBox="0 0 800 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 122Q140 88 300 114T620 100T800 116V200H0Z" class="hill"/><path d="M0 146H800V200H0Z" class="stub"/><path d="M500 118Q650 112 800 116V200H500Z" class="corn"/><g id="ears"></g><ellipse cx="385" cy="181" rx="142" ry="8" fill="#0004"/><g class="bob"><path d="M262 84H420V142H284Q262 136 262 112Z" fill="#c92a1c"/><path d="M262 112Q262 136 284 142H420V124H262Z" fill="#8e1a10"/><path d="M284 84 296 62H398L406 84Z" fill="#a72115"/><path d="M414 142V70Q414 60 424 60H452Q462 60 466 70L476 116V142Z" fill="#23271c"/><path d="M422 70H450Q456 70 458 76L466 114H422Z" class="glas"/><path d="M408 54H464V62H408Z" fill="#c92a1c"/><path d="M300 72 238 52 234 60 296 82Z" fill="#c9c9bd"/><path d="M280 96H396V103H280Z" fill="#fff"/><path d="M462 128 520 154 514 168 456 144Z" fill="#6d1209"/><path d="M508 142H524L530 176H502Z" fill="#c92a1c"/></g><g class="spin"><circle cx="536" cy="142" r="27" fill="none" stroke="#23271c" stroke-width="4"/><path d="M536 115V169M509 142H563M517 123 555 161M517 161 555 123" stroke="#23271c" stroke-width="3"/></g><circle cx="436" cy="146" r="35" fill="#1b1d17"/><g class="spin"><circle cx="436" cy="146" r="19" fill="#f4e9c8"/><path d="M436 130V162M420 146H452" stroke="#1b1d17" stroke-width="4"/></g><circle cx="300" cy="159" r="22" fill="#1b1d17"/><g class="spin"><circle cx="300" cy="159" r="11" fill="#f4e9c8"/><path d="M300 150V168M291 159H309" stroke="#1b1d17" stroke-width="3"/></g></svg>`;
 const pickA = art => `data-pick="${art}" readonly role="combobox" aria-haspopup="dialog" aria-expanded="false" autocomplete="off"`;
@@ -105,11 +106,11 @@ const SEITEN = {
   ueb: '<div class="wrap"><h2 id="u-head"></h2><div id="uebersicht"></div></div>',
   not: `<div class="wrap"><h2>Notiz an den Chef</h2><form id="nform"><label for="n-text" class="mute">Was wird gebraucht oder ist aufgefallen?</label><textarea id="n-text" rows="3" maxlength="2000" placeholder="z. B. Messer am Schneidwerk wechseln"></textarea><p class="err" id="n-err" role="alert"></p><div class="row go"><button class="main">Notiz senden</button></div></form><div id="nlist"></div></div>`,
   kto: '<div class="wrap" data-konto></div>',
-  betr: `<div class="wrap"><div class="block"><div class="head"><h2>Mitarbeiter</h2><button id="b-ein">Einladen</button></div><div id="tl"></div></div>
-  <div class="block"><div class="head"><h2>Kunden</h2><button data-neu="kunde">Neuer Kunde</button></div><div id="kl"></div></div>
-  <div class="block"><div class="head"><h2>Schläge</h2><button data-neu="schlag">Neuer Schlag</button></div><div id="sl"></div></div>
-  <div class="block"><div class="head"><h2>Maschinen</h2><button data-neu="maschine">Neue Maschine</button></div><div id="ml"></div></div>
-  <div class="block"><div class="head"><h2>Arbeiten</h2><button data-neu="arbeit">Neue Arbeit</button></div><div id="al"></div></div>
+  betr: `<div class="wrap"><div class="block"><div class="head">${klapp('tl', 'Mitarbeiter')}<button id="b-ein">Einladen</button></div><p class="mute" id="tl-n"></p><div id="tl" hidden></div></div>
+  <div class="block"><div class="head">${klapp('kl', 'Kunden')}<button data-neu="kunde">Neuer Kunde</button></div><p class="mute" id="kl-n"></p><div id="kl" hidden></div></div>
+  <div class="block"><div class="head">${klapp('sl', 'Schläge')}<button data-neu="schlag">Neuer Schlag</button></div><div id="sl" hidden></div></div>
+  <div class="block"><div class="head">${klapp('ml', 'Maschinen')}<button data-neu="maschine">Neue Maschine</button></div><div id="ml" hidden></div></div>
+  <div class="block"><div class="head">${klapp('al', 'Arbeiten')}<button data-neu="arbeit">Neue Arbeit</button></div><div id="al" hidden></div></div>
   <div class="block"><h2>Betrieb</h2><div class="two" style="margin-top:12px"><label class="full">Name für PDF-Dateien<input id="c-firma" autocomplete="organization" placeholder="z. B. Lohnunternehmen Muster"></label><label class="full">Kunden, Maschinen und Arbeiten aus Datei einlesen<input id="i-start" type="file" accept=".json,application/json"></label></div></div>
   <div class="block"><h2>Titelbild</h2><p class="mute" style="margin:8px 0 12px">Ein Foto anstelle des gezeichneten Mähdreschers. Es erscheint auch bei allen Mitarbeitern.</p><label>Foto auswählen<input id="i-bild" type="file" accept="image/*"></label><div class="row" style="margin-top:12px"><button id="b-bildweg">Zeichnung wieder anzeigen</button></div></div>
   <div class="block" data-konto></div></div>`
@@ -284,11 +285,19 @@ function plan() {
 function not() {
   put($('nlist'), notizen().filter(n => n.user_id == X.id).slice(0, 50).map(n => `<div class="item"><b class="txt">${esc(n.text)}</b>${n.erledigt ? '<span class="r mute">Erledigt</span>' : `<button class="del" data-ndel="${esc(n.id)}">Löschen</button>`}</div>`).join(''));
 }
+/* which lists under Betrieb are open, a reload keeps them */
+const KO = 'lohnbuch-offen'; let aufgeklappt = []; try { aufgeklappt = JSON.parse(sessionStorage.getItem(KO)) || [] } catch {}
+const klappe = (id, auf) => { aufgeklappt = aufgeklappt.filter(x => x != id); if (auf) aufgeklappt.push(id); try { sessionStorage.setItem(KO, JSON.stringify(aufgeklappt)) } catch {} };
 function betr() {
+  const zahl = { tl: team().length, kl: stamm('kunde').length, sl: stamm('schlag').length, ml: stamm('maschine').length, al: stamm('arbeit').length };
+  for (const b of document.querySelectorAll('[data-klapp]')) { const id = b.dataset.klapp, auf = aufgeklappt.includes(id); b.setAttribute('aria-expanded', auf); b.querySelector('.zahl').textContent = zahl[id]; $(id).hidden = !auf }
   const z = (r, unter, rechts = 'Ändern') => `<button class="item" data-st="${esc(r.id)}"><b>${esc(r.name)}</b><span class="r mute">${rechts}</span><span class="mute">${esc(unter)}</span></button>`;
   put($('tl'), team().map(m => `<button class="item" data-ma="${esc(m.user_id)}"><b>${esc(m.name)}</b><span class="r ${m.aktiv ? 'mute' : 'miss'}">${m.aktiv ? 'Ändern' : 'Gesperrt'}</span><span class="mute">${m.rolle == 'chef' ? 'Chef' : 'Mitarbeiter'}</span></button>`).join('') +
     einl.map(e => `<div class="item"><b>${esc(e.name)}</b><button data-code="${esc(e.code)}">Code zeigen</button><span class="mute">Eingeladen, noch nicht angemeldet</span></div>`).join(''));
   const fremd = [...new Map(jobs().filter(j => j.kunde && !stamm('kunde').some(k => k.id == j.kundeId || same(k.name, j.kunde))).map(j => [j.kunde.toLowerCase(), j.kunde])).values()];
+  /* what needs the boss stays visible while the list is closed */
+  $('tl-n').textContent = einl.length && !aufgeklappt.includes('tl') ? einl.length + ' eingeladen, noch nicht angemeldet' : '';
+  $('kl-n').textContent = fremd.length && !aufgeklappt.includes('kl') ? fremd.length + ' von Mitarbeitern eingetragen, noch nicht übernommen' : '';
   put($('kl'), fremd.map(n => `<div class="item"><b>${esc(n)}</b><button data-uek="${esc(n)}">Übernehmen</button><span class="mute">Von einem Mitarbeiter eingetragen</span></div>`).join('') + (stamm('kunde').map(k => z(k, [k.ort, k.tel].filter(Boolean).join(', '))).join('') || '<p class="mute">Noch keine Kunden angelegt.</p>'));
   put($('sl'), gruppen(stamm('schlag').map(s => ({ ...s, k: sname(s.kundeId) || 'Ohne Kunde' })).sort((a, b) => a.k.localeCompare(b.k, 'de')), s => s.k).map(([k, l]) => `<p class="day">${esc(k)}</p>` + l.map(s => z(s, [s.ha != null ? nf(s.ha) + ' ha' : '', hatKarte(s) ? '' : 'noch ohne Karte', s.notiz].filter(Boolean).join(', '))).join('')).join('') || '<p class="mute">Noch keine Schläge angelegt. Du kannst sie auf dem Luftbild antippen, die Fläche rechnet die App aus.</p>');
   put($('ml'), [['f', 'Fahrzeuge'], ['g', 'Geräte']].map(([a, t]) => `<p class="day">${t}</p>` + (stamm('maschine').filter(m => m.typ == a).map(m => z(m, '')).join('') || '<p class="mute">Noch nichts angelegt.</p>')).join(''));
@@ -360,6 +369,7 @@ const NEUES = [
     { t: 'Auswahllisten', x: 'Kunde, Arbeit, Fahrzeug und Gerät wählst du unter Erfassen aus einer Liste. Mit einem Anfangsbuchstaben oder der Suche findest du schnell das Richtige.' },
     { t: 'Neuer Kunde', x: 'In der Kundenliste den Namen eintippen und auf „neu eintragen“ tippen.' },
     { t: 'Neues anlegen', x: 'Neue Arbeiten, Fahrzeuge und Geräte legst du unter Erfassen direkt in der Liste an, ganz unten.', nur: 'chef' },
+    { t: 'Listen aufklappen', x: 'Unter Betrieb sind Mitarbeiter, Kunden, Schläge, Maschinen und Arbeiten eingeklappt. Zum Öffnen auf den Namen tippen.', nur: 'chef' },
     { t: 'Neue Fassungen', x: 'Die App lädt Änderungen jetzt von selbst. Oben rechts steht, welche Fassung installiert ist.' },
     { t: 'Aktualisieren', x: 'Der Reiter, der gerade offen ist, bleibt offen.' }] },
   { nr: 7, datum: '2026-12-28', punkte: [
@@ -555,6 +565,7 @@ $('form').addEventListener('submit', async e => {
       const sk = art == 'schlag' && v['x-kunde'].trim(), sh = art == 'schlag' ? num(v['x-ha']) : null;
       if (sk === '') throw Error('Bitte einen Kunden wählen.'); if (Number.isNaN(sh)) throw Error('Fläche: bitte eine Zahl eingeben, zum Beispiel 4,5.');
       if (stamm(art).some(r => r.id != id && same(r.name, name) && (!sk || same(sname(r.kundeId), sk)))) throw Error(sk ? 'Diesen Schlag gibt es bei dem Kunden schon.' : 'Diesen Namen gibt es schon.');
+      if (tab == 'betr') klappe({ kunde: 'kl', schlag: 'sl', maschine: 'ml', arbeit: 'al' }[art], true); /* show what was just saved */
       X.setze('stamm', id, { art, deleted: false, data: art == 'kunde' ? { name, ort: v['x-ort'].trim(), tel: v['x-tel'].trim() } : art == 'maschine' ? { name, typ: v['x-typ'] } : art == 'schlag' ? { name, kundeId: kundeId(sk), ha: sh, notiz: v['x-notiz'].trim(), ...D.geo } : { name, fzId: v['x-fz'], geId: v['x-ge'] } });
       if (D.wahl) { if (art == 'kunde') $('s-kunde').value = name; if (art == 'schlag') { $('s-kunde').value = sk; $('s-schlag').value = name; $('s-ha').value = show(sh) } if (art == 'arbeit') pick(id); if (art == 'maschine') v['x-typ'] == 'f' ? fz = id : ge = id; render() }
     }
@@ -637,6 +648,7 @@ if (CHEF) {
 } else $('nform').addEventListener('submit', e => { e.preventDefault(); const t = $('n-text').value.trim(); $('n-err').textContent = t ? '' : 'Bitte zuerst etwas schreiben.'; if (!t) return; X.setze('notizen', 'n-' + uid(), { user_id: X.id, text: t, erledigt: false }); $('n-text').value = ''; toast('Notiz gespeichert') });
 document.addEventListener('click', async e => {
   const b = e.target.closest('button') || e.target.closest('tr[data-job]'); if (!b || $('form').contains(b)) return; const d = b.dataset;
+  if (d.klapp) { klappe(d.klapp, !aufgeklappt.includes(d.klapp)); betr() }
   if (d.t) { tab = d.t; wen = null; render(); scrollTo(0, 0); if (tab == 'betr') ladeEinl() }
 
   if ('nach' in d) openJob('e-' + uid(), { j: { ...draft(), user_id: CHEF && tab == 'std' && mf ? mf : X.id } });
