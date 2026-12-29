@@ -54,6 +54,42 @@ const mids = p => [p.fzId, p.geId, ...(p.extra || []).flatMap(e => [e.fzId, e.ge
 const gbrs = () => stamm('firma').filter(g => g.id.startsWith('gbr-'));
 const besitz = m => gbrs().length ? m.gbr === '' ? 'Eigener Hof' : gbrs().find(g => g.id == m.gbr)?.name || 'Noch nicht zugeordnet' : '';
 const gbrM = id => stamm('maschine').filter(m => m.gbr == id);
+/* The customer gets one bill for the whole job, always. The use of a partnership's machine is settled apart from it, between the own farm and the partnership */
+const gbrVon = id => { const i = X.S.stamm[id]?.data?.gbr, g = i && X.S.stamm[i]; return g && !g.deleted ? { ...g.data, id: i } : null };
+const nutz = l => l.flatMap(j => { const t = mins(j); return [[j.fzId, t], [j.geId, t], ...(j.extra || []).flatMap(e => [[e.fzId, e.min ?? t], [e.geId, e.min ?? t]])].map(([id, min]) => { const g = gbrVon(id); return g && { j, id, g, min, datum: j.datum, name: sname(id), ab: j.gbrAb?.[id] || '' } }).filter(Boolean) });
+const minS = l => l.reduce((a, n) => a + n.min, 0);
+let gz = 'm';
+const gzeit = () => gz == 'm' ? amon : gz == 'j' ? amon.slice(0, 4) : '', gzN = () => gz == 'm' ? monat(amon) : gz == 'j' ? 'Jahr ' + amon.slice(0, 4) : 'gesamte Zeit';
+const gbrL = id => nutz(done().filter(j => j.datum.startsWith(gzeit()))).filter(n => n.g.id == id).reverse(), gbrR = id => { const l = gbrL(id), o = l.filter(n => !n.ab); return o.length ? o : l };
+function gbrSetze(l, v) { for (const [id, x] of gruppen(l, n => n.j.id)) { const d = X.S.einsaetze[id].data, a = { ...d.gbrAb }; for (const n of x) { const w = v(n); w ? a[n.id] = w : delete a[n.id] } X.setze('einsaetze', id, { data: { ...d, gbrAb: a } }) } }
+/* the reminder inside the customer's bill */
+function gbrHinweis(l) {
+  if (!amPC()) return ''; /* everything about settling with a partnership stays on the PC */
+  return gruppen(nutz(l), n => n.g.id).map(([id, x]) => {
+    const o = x.filter(n => !n.ab), y = o.length ? o : x, m = esc([...new Set(y.map(n => n.name))].join(', ')), g = esc(y[0].g.name), h = md(minS(y)) + ' h';
+    return `<div class="gbrh${o.length ? '' : ' abger'}"><p><b>${m}: gehört der ${g}</b></p><p>Die Nutzung bei diesem Kunden (${h}) rechnest du extra mit der GbR ab. ${o.length ? 'Noch offen.' : 'Schon mit der GbR abgerechnet.'}</p><button data-wen="gbr:${esc(id)}">Zur GbR-Abrechnung</button></div>`;
+  }).join('');
+}
+function gbrAbr() {
+  if (!amPC() || !gbrs().length) return '';
+  const lose = [...new Set(done().filter(j => j.datum.startsWith(gzeit())).flatMap(mids))].filter(id => X.S.stamm[id] && !X.S.stamm[id].deleted && besitz(X.S.stamm[id].data) == 'Noch nicht zugeordnet').map(id => sname(id));
+  return `<h2 style="margin-top:40px">Mit der GbR abrechnen</h2><p class="mute" style="margin:6px 0 14px">Nutzung der GbR-Maschinen, getrennt von der Rechnung an den Kunden.</p><label style="max-width:340px;margin-bottom:18px">Zeitraum<select id="gbr-z">${[['m', monat(amon)], ['j', 'Jahr ' + amon.slice(0, 4)], ['a', 'Gesamte Zeit']].map(([w, t]) => `<option value="${w}"${w == gz ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` +
+    (lose.length ? `<p class="miss" style="margin-bottom:14px">Noch keinem Besitzer zugeordnet: ${esc(lose.join(', '))}. Das änderst du unter Betrieb bei der Maschine.</p>` : '') +
+    gbrs().map(g => {
+      const k = 'gbr:' + g.id, l = gbrL(g.id), ab = l.filter(n => n.ab), auf = wen == k, fertig = l.length && ab.length == l.length;
+      return `<section class="kunde${auf ? ' auf' : ''}${fertig ? ' fertig' : ''}"><h3><button class="klapp" data-wen="${esc(k)}" aria-expanded="${auf}"><span class="kn">${esc(g.name)}<span class="mute">${!l.length ? 'Keine Nutzung in diesem Zeitraum' : l.length + (l.length > 1 ? ' Nutzungen' : ' Nutzung') + (fertig ? ', abgerechnet' : ab.length ? ', davon ' + ab.length + ' abgerechnet' : ', noch offen')}</span></span><span class="ks">${md(minS(l))} h</span></button></h3>${auf && l.length ? gbrAuf(g.id, l) : ''}</section>`;
+    }).join('');
+}
+function gbrAuf(id, l) {
+  const r = gbrR(id), offen = r.some(n => !n.ab), teils = r.length < l.length;
+  return `<div class="posten">${l.map(n => `<button class="item${n.ab ? ' abger' : ''}" data-job="${esc(n.j.id)}"><b>${dDate(n.datum)}, ${esc(n.name)}</b><b class="r">${md(n.min)} h</b><span class="mute">${esc(['bei ' + kname(n.j), n.j.arbeit, n.j.schlag, wer(n.j.user_id)].filter(Boolean).join(', '))}</span>${n.ab ? `<span></span><span class="mute">Mit der GbR abgerechnet am ${dDate(n.ab)}</span>` : ''}</button>`).join('')}
+    <div class="sum">${teils ? `<span>Schon abgerechnet</span><span>${md(minS(l) - minS(r))} h</span>` : ''}${gruppen(r, n => n.name).map(([t, x]) => `<span>${esc(t)}</span><span>${md(minS(x))} h</span>`).join('')}<b class="big">${teils ? 'Noch offen' : 'Summe'}</b><b class="big">${md(minS(r))} h</b><span>${offen ? 'Für die GbR' : 'Abgerechnet'}</span><b>${dez(minS(r))} Stunden</b></div>
+    <div class="row go">${offen ? '<button class="main" data-gmark>Mit der GbR abgerechnet</button>' : '<button data-gzur>Abrechnung zurücknehmen</button>'}<button data-gpdf>PDF für die GbR</button><button data-gber>Bericht für Teilhaber</button><button data-gcopy>Kopieren</button></div><p class="mute small" style="margin-top:10px">Der Bericht für Teilhaber zeigt alle Nutzungen im gewählten Zeitraum, aber keine Kunden, Schläge und Fahrer.</p></div>`;
+}
+const gbrText = (id, r) => [`Nutzung der Maschinen der ${X.S.stamm[id].data.name}, ${gzN()}`, ...(firma() ? ['Erfasst von: ' + firma()] : []), '', ...r.map(n => `${dDate(n.datum)}  ${n.name} bei ${kname(n.j)}, ${n.j.arbeit}: ${md(n.min)} h`), '', ...gruppen(r, n => n.name).map(([t, x]) => `${t}: ${dez(minS(x))} Stunden`), `Summe: ${dez(minS(r))} Stunden`].join('\n');
+function gbrPdf(id, r) { pdf(`Nutzung der Maschinen der ${X.S.stamm[id].data.name}, ${gzN()}`, r, n => n.name, [['Datum', 54, n => dDate(n.datum)], ['Maschine', 0, n => n.name], ['Bei Kunde', 0, n => kname(n.j)], ['Arbeit', 0, n => n.j.arbeit], ['Schlag', 0, n => n.j.schlag], ['Stunden', 46, n => dez(n.min), 1]]) }
+/* for the other partners: what was used and whether it is settled, without customers, fields and drivers */
+function gbrBericht(id, l) { pdf(`Bericht für die Teilhaber der ${X.S.stamm[id].data.name}, ${gzN()}`, l, n => n.name, [['Datum', 54, n => dDate(n.datum)], ['Maschine', 0, n => n.name], ['Arbeit', 0, n => n.j.arbeit], ['Genutzt von', 0, () => firma() || 'Eigener Hof'], ['Stand', 0, n => n.ab ? 'abgerechnet am ' + dDate(n.ab) : 'noch offen'], ['Stunden', 46, n => dez(n.min), 1]]) }
 function gbrDaten(name, hoefe, id) {
   if (!name) throw Error('Bitte einen Namen für die GbR eintragen.');
   if (gbrs().some(g => g.id != id && same(g.name, name))) throw Error('Diese GbR gibt es schon.');
@@ -382,7 +418,7 @@ const offenM = l => sum(l.filter(j => !j.abgerechnet));
 function abr() {
   const alle = done(), jahr = amon.slice(0, 4), l = alle.filter(j => j.datum.startsWith(amon)), ges = sum(l), off = offenM(l);
   const g = gruppen(l, kkey).map(([k, l]) => ({ k, l, s: sum(l) })).sort((a, b) => b.s - a.s);
-  if (wen && !g.some(x => x.k == wen)) wen = null;
+  if (wen && !g.some(x => x.k == wen) && !(amPC() && gbrs().some(x => 'gbr:' + x.id == wen))) wen = null;
   const felder = Array.from({ length: 12 }, (_, i) => {
     const m = jahr + '-' + p2(i + 1), x = alle.filter(j => j.datum.startsWith(m)), s = sum(x), o = offenM(x), rot = s ? Math.round((s - o) / s * 100) : x.length && x.every(j => j.abgerechnet) ? 100 : 0;
     return `<button class="mo${x.length ? ' voll' : ''}" data-amon="${m}" style="--p:${rot}%"${m == amon ? ' aria-current="true"' : ''} aria-label="${monat(m)}, ${x.length ? md(s) + ' Stunden, ' + (o ? md(o) + ' offen' : 'abgerechnet') : 'keine Einträge'}"><b>${monat(m, { month: 'short' }).replace('.', '')}</b><span>${x.length ? md(s) + ' h' : ''}</span></button>`;
@@ -394,7 +430,7 @@ function abr() {
     `<h2>${monat(amon)}</h2><p class="mute" style="margin:6px 0 16px">${!l.length ? 'Keine Einträge in diesem Monat.' : md(ges) + ' h, ' + (l.some(j => !j.abgerechnet) ? 'davon ' + md(off) + ' h offen' : 'alles abgerechnet') + '. Kunde antippen für die Einträge.'}</p>` + g.map(x => {
       const auf = x.k == wen, z = xgr(x.l), n = x.l.length, ab = x.l.filter(j => j.abgerechnet), tage = [...new Set(ab.map(j => j.abgerechnet))], fertig = ab.length == n;
       return `<section class="kunde${auf ? ' auf' : ''}${fertig ? ' fertig' : ''}"><h3><button class="klapp" data-wen="${esc(x.k)}" aria-expanded="${auf}"><span class="kn">${esc(kname(x.l[0]))}<span class="mute">${n} ${n > 1 ? 'Einträge' : 'Eintrag'}${fertig ? ', abgerechnet' + (tage.length == 1 ? ' am ' + dDate(tage[0]) : '') : ab.length ? ', davon ' + ab.length + ' abgerechnet' : ''}${z.length ? ', dazu Maschinen ohne Fahrer ' + md(z.reduce((a, e) => a + e[1], 0)) + ' h' : ''}</span></span><span class="ks">${md(x.s)} h</span></button></h3>${auf ? aufstellung(x.k) : ''}</section>`;
-    }).join(''));
+    }).join('') + gbrAbr());
 }
 /* one line per job like in the time book: date, driver, work, machine, field, times, hours */
 const posten = j => `<button class="item${j.abgerechnet ? ' abger' : ''}" data-job="${esc(j.id)}"><b>${dDate(j.datum)}, ${esc(j.arbeit)}</b><b class="r">${md(mins(j))} h</b><span class="mute">${esc([wer(j.user_id), mtxt(j), j.schlag, j.flaeche != null ? nf(j.flaeche) + ' ha' : ''].filter(Boolean).join(', '))}</span><span></span><span class="mute">${hm(j.von)} bis ${hm(j.bis)} Uhr${pmin(j) ? ', Pause ' + pmin(j) + ' min' : ''}</span>${[j.extra?.length ? xtxt(j) : '', j.notiz, j.abgerechnet ? 'Abgerechnet am ' + dDate(j.abgerechnet) : ''].filter(Boolean).map(t => `<span></span><span class="mute">${esc(t)}</span>`).join('')}</button>`;
@@ -402,7 +438,7 @@ function aufstellung(w) {
   const l = abrL(w), r = rechL(w), offen = r.some(j => !j.abgerechnet), teils = r.length < l.length, s = sum(r);
   const k = X.S.stamm[l.find(j => j.kundeId)?.kundeId]?.data || {}, ort = [k.ort, k.tel].filter(Boolean).join(', ');
   return `<div class="posten">${ort ? `<p class="mute">${esc(ort)}</p>` : ''}${breit() ? tabelle(l, { kunde: false, abg: l.some(j => j.abgerechnet) }) : l.map(posten).join('')}
-    <div class="sum">${teils ? `<span>Schon abgerechnet</span><span>${md(sum(l) - s)} h</span>` : ''}${gruppen(r, j => j.arbeit).map(([n, x]) => `<span>${esc(n)}</span><span>${md(sum(x))} h</span>`).join('')}<b class="big">${teils ? 'Noch offen' : 'Summe'}</b><b class="big">${md(s)} h</b><span>${offen ? 'Für die Rechnung' : 'Abgerechnet'}</span><b>${dez(s)} Stunden</b>${xgr(r).map(([n, m]) => `<span>${esc(n)} ohne Fahrer</span><b>${dez(m)} Stunden</b>`).join('')}</div>
+    <div class="sum">${teils ? `<span>Schon abgerechnet</span><span>${md(sum(l) - s)} h</span>` : ''}${gruppen(r, j => j.arbeit).map(([n, x]) => `<span>${esc(n)}</span><span>${md(sum(x))} h</span>`).join('')}<b class="big">${teils ? 'Noch offen' : 'Summe'}</b><b class="big">${md(s)} h</b><span>${offen ? 'Für die Rechnung' : 'Abgerechnet'}</span><b>${dez(s)} Stunden</b>${xgr(r).map(([n, m]) => `<span>${esc(n)} ohne Fahrer</span><b>${dez(m)} Stunden</b>`).join('')}</div>${gbrHinweis(r)}
     <div class="row go">${!amPC() ? '<button data-copy>Kopieren</button>' : (offen ? '<button class="main" data-mark>Als abgerechnet markieren</button>' : '<button data-zuruecknehmen>Abrechnung zurücknehmen</button>') + '<button data-pdf>PDF erstellen</button><button data-copy>Kopieren</button><button data-csv>CSV für Excel</button>'}</div>${amPC() ? '' : '<p class="mute small" style="margin-top:10px">Als abgerechnet markieren, PDF und CSV gibt es in der Chef-App am PC.</p>'}</div>`;
 }
 const notizen = () => Object.values(X.S.notizen).filter(n => !n.deleted).sort((a, b) => b.ts - a.ts);
@@ -514,6 +550,7 @@ const NEUES = [
   { nr: 11, datum: '2026-12-29', punkte: [
     { t: 'Füllhilfe', x: 'Unter Erfassen rechnet die Füllhilfe aus Fläche, Menge je Hektar und Fassgröße aus, wie viele Füllungen du brauchst und was in die letzte kommt.' },
     { t: 'Wem gehört die Maschine?', x: 'Bei jeder Maschine wählst du unter „Gehört“ den eigenen Hof oder eine GbR. Die GbR mit ihren Höfen legst du unter Betrieb an.', nur: 'chef' },
+    { t: 'Mit der GbR abrechnen', x: 'Der Kunde bekommt weiter eine Rechnung über den ganzen Einsatz. Lief eine GbR-Maschine mit, erinnert dich die App, die Nutzung extra mit der GbR abzurechnen. Unter Abrechnen stehen unten die Nutzungen je GbR, mit eigenem Haken, eigener PDF und einem Bericht für die anderen Teilhaber. Das alles gibt es nur am PC.', nur: 'chef' },
     { t: 'Datensicherung', x: 'Unter Betrieb speicherst du am PC alle Daten als Datei. Die Übersicht erinnert dich einmal im Monat. Fehlt einmal etwas, holst du es aus der Datei zurück.', nur: 'chef' },
     { t: 'Auswertung je Maschine', x: 'Unter Betrieb siehst du Stunden, Hektar und Einsätze jeder Maschine, für einen Monat oder das ganze Jahr.', nur: 'chef' },
     { t: 'Wartung', x: 'Bei jeder Maschine legst du eigene Abstände fest, nach Betriebsstunden oder Monaten, auch mehrere. Was fällig wird, steht in der Übersicht.', nur: 'chef' },
@@ -578,7 +615,7 @@ const xread = (list = 'x-list') => [...$(list).children].filter(r => !r.querySel
 }).filter(e => e.fzId || e.geId);
 function openJob(id, o = {}) {
   const j = o.j || (X.S.einsaetze[id] && job(X.S.einsaetze[id])); if (!j) return;
-  if (j.abgerechnet && !CHEF) return open({ kind: 'fest' }, `<h2>${esc(j.arbeit)}</h2><p>${esc(kname(j))}, ${dDate(j.datum)}, ${md(mins(j))} h</p><p class="mute">Schon abgerechnet und deshalb nicht mehr änderbar. Stimmt etwas nicht, sprich bitte mit deinem Chef.</p>` + foot(false, '', ''));
+  if ((j.abgerechnet || Object.keys(j.gbrAb || {}).length) && !CHEF) return open({ kind: 'fest' }, `<h2>${esc(j.arbeit)}</h2><p>${esc(kname(j))}, ${dDate(j.datum)}, ${md(mins(j))} h</p><p class="mute">Schon abgerechnet und deshalb nicht mehr änderbar. Stimmt etwas nicht, sprich bitte mit deinem Chef.</p>` + foot(false, '', ''));
   const ws = stamm('arbeit'); if (!ws.some(w => w.id == j.arbeitId)) ws.unshift({ id: j.arbeitId || '', name: j.arbeit });
   open({ kind: 'job', id, j, prev: o.prev, neu: !!o.j }, `<h2>${o.prev ? 'Arbeit beendet' : o.j ? 'Arbeit nachtragen' : 'Eintrag ändern'}</h2><div class="two">
   ${CHEF ? `<label class="full">Mitarbeiter<select id="j-wer">${team().filter(m => m.aktiv || m.user_id == j.user_id).map(m => `<option value="${esc(m.user_id)}"${m.user_id == j.user_id ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>` : ''}
@@ -865,7 +902,7 @@ document.addEventListener('click', async e => {
   if (d.los) los(d.los); if (d.fahrt) los(d.fahrt, true); if (d.plan) openPlan(d.plan); if (d.zwi) { setZwi(+d.zwi && Date.now()); render() }
   if (d.job) openJob(d.job); if (d.neu) openSt(d.neu, null, 'wahl' in d, d.typ); if (d.st) openSt(X.S.stamm[d.st].art, d.st);
   if (d.mf) { mf = d.mf; render() } if (d.heute) { mf = d.heute; mon = day().slice(0, 7); tab = 'std'; render(); scrollTo(0, 0) }
-  if (d.wen) { const k = d.wen; wen = wen == k ? null : k; render(); const b = [...document.querySelectorAll('[data-wen]')].find(x => x.dataset.wen == k); b?.focus({ preventScroll: true }); if (wen && b?.getBoundingClientRect().top < 0) b.scrollIntoView() }
+  if (d.wen) { const k = d.wen; wen = wen == k ? null : k; render(); const b = [...document.querySelectorAll('[data-wen]')].find(x => x.dataset.wen == k); b?.focus({ preventScroll: true }); if (wen && b && (b.getBoundingClientRect().top < 0 || b.getBoundingClientRect().top > innerHeight - 160)) b.scrollIntoView() }
   if (d.karte) karteZeigen(d.karte); if (d.uek) { kundeId(d.uek); toast('Als Kunde übernommen') }
   if (d.erl) { X.setze('notizen', d.erl, { erledigt: true }); toast('Erledigt', () => X.setze('notizen', d.erl, { erledigt: false })) } if (d.ndel) { X.setze('notizen', d.ndel, { deleted: true }); toast('Gelöscht', () => X.setze('notizen', d.ndel, { deleted: false })) }
   if (d.code) openCode(d.code, einl.find(x => x.code == d.code)?.name || '');
@@ -878,7 +915,13 @@ document.addEventListener('click', async e => {
   if ('fuell' in d) fuellAuf();
   if ('sichern' in d) { b.disabled = true; try { await sichern() } finally { b.disabled = false } }
   if (d.wfertig) { const alt = X.S.stamm[d.wfertig].data, m = { ...alt, id: d.wfertig }, w = alt.wart[+d.wi]; X.setze('stamm', d.wfertig, { data: { ...alt, wart: alt.wart.map((x, i) => i != +d.wi ? x : x.art == 'm' ? { ...x, am: day() } : { ...x, bei: zaehler(m) }) } }); toast(w.was + ' erledigt', () => X.setze('stamm', d.wfertig, { data: { ...X.S.stamm[d.wfertig].data, wart: alt.wart } })) }
-  if ('mark' in d) { const l = openL(wen).map(j => j.id), set = v => l.forEach(id => X.setze('einsaetze', id, { abgerechnet: v })); set(day()); toast(l.length + (l.length > 1 ? ' Einträge' : ' Eintrag') + ' abgerechnet', () => set(null)) }
+  if (wen?.startsWith('gbr:') && ['gcopy', 'gpdf', 'gber', 'gmark', 'gzur'].some(k => k in d)) {
+    const id = wen.slice(4), l = gbrL(id), r = gbrR(id), n = x => x + (x > 1 ? ' Nutzungen' : ' Nutzung');
+    if ('gcopy' in d) copy(gbrText(id, r)); if ('gpdf' in d) gbrPdf(id, r); if ('gber' in d) gbrBericht(id, l);
+    if ('gmark' in d) { gbrSetze(r, () => day()); toast(n(r.length) + ' mit der GbR abgerechnet', () => gbrSetze(r, () => '')) }
+    if ('gzur' in d) { gbrSetze(l, () => ''); toast(n(l.length) + ' wieder offen', () => gbrSetze(l, x => x.ab)) }
+  }
+  if ('mark' in d) { const offenG = [...new Set(nutz(openL(wen)).filter(n => !n.ab).map(n => n.name))].join(', '), l = openL(wen).map(j => j.id), set = v => l.forEach(id => X.setze('einsaetze', id, { abgerechnet: v })); set(day()); toast(l.length + (l.length > 1 ? ' Einträge' : ' Eintrag') + ' abgerechnet.' + (offenG ? ' Noch mit der GbR abrechnen: ' + offenG + '.' : ''), () => set(null)) }
   if ('zuruecknehmen' in d) { const l = abrL(wen).map(j => [j.id, j.abgerechnet]), set = f => l.forEach(([id, v]) => X.setze('einsaetze', id, { abgerechnet: f(v) })); set(() => null); toast(l.length + (l.length > 1 ? ' Einträge' : ' Eintrag') + ' wieder offen', () => set(v => v)) }
   if ('sync' in d) { await X.abgleich(); toast(syncText()) }
   if ('pw' in d) X.DEMO ? toast('Im Testbetrieb gibt es kein Passwort') : pwDlg();
@@ -916,12 +959,15 @@ function umbruch(s, b, g, f) {
   }
   return z || !out.length ? [...out, z] : out;
 }
-function pdf(titel, l, nach) {
+document.addEventListener('change', e => { if (e.target.id == 'gbr-z') { gz = e.target.value; render(); $('gbr-z')?.focus({ preventScroll: true }) } });
+/* eigen: own columns for rows that carry their minutes in .min (machines of a partnership) */
+function pdf(titel, l, nach, eigen) {
+  const sum = x => eigen ? minS(x) : x.reduce((a, j) => a + mins(j), 0);
   const kunde = tab == 'abr', PW = kunde ? 595 : 842, PH = kunde ? 842 : 595, R = 40, B = PW - 2 * R, G = 9, seiten = [];
   let s, y;
   const txt = (t, x, yy, g = G, f = 0, rechts = false) => { t = lat(t); s.push(`BT /F${f + 1} ${g} Tf ${(rechts ? x - breite(t, g, f) : x).toFixed(2)} ${yy.toFixed(2)} Td <${[...t].map(c => (WIN[c] || c.charCodeAt(0)).toString(16).padStart(2, '0')).join('')}> Tj ET`) };
   const strich = (x1, x2, yy, w = .5, grau = .65) => s.push(`${w} w ${grau} G ${x1.toFixed(2)} ${yy.toFixed(2)} m ${x2.toFixed(2)} ${yy.toFixed(2)} l S`);
-  const sp = [['Datum', 54, j => dDate(j.datum)], ...(kunde ? [] : [['Kunde', 0, kname], ...(CHEF && !mf ? [['Mitarbeiter', 0, j => wer(j.user_id)]] : [])]), ['Arbeit', 0, j => j.arbeit], ['Maschine', 0, mtxt], ['Schlag', 0, j => j.schlag], ['ha', 46, j => j.flaeche != null ? nf(j.flaeche) : '', 1], ['Zeit', 72, j => hm(j.von) + ' bis ' + hm(j.bis)], ['Pause', 40, j => pmin(j) ? pmin(j) + ' min' : '', 1], ['Stunden', 46, j => dez(mins(j)), 1]];
+  const sp = eigen || [['Datum', 54, j => dDate(j.datum)], ...(kunde ? [] : [['Kunde', 0, kname], ...(CHEF && !mf ? [['Mitarbeiter', 0, j => wer(j.user_id)]] : [])]), ['Arbeit', 0, j => j.arbeit], ['Maschine', 0, mtxt], ['Schlag', 0, j => j.schlag], ['ha', 46, j => j.flaeche != null ? nf(j.flaeche) : '', 1], ['Zeit', 72, j => hm(j.von) + ' bis ' + hm(j.bis)], ['Pause', 40, j => pmin(j) ? pmin(j) + ' min' : '', 1], ['Stunden', 46, j => dez(mins(j)), 1]];
   const frei = (B - sp.reduce((a, c) => a + c[1], 0)) / sp.filter(c => !c[1]).length; let x = R;
   for (const c of sp) { c[1] ||= frei; c.x = x; x += c[1] } /* right-aligned columns end 10 before the next one starts */
   const zelle = (c, t, yy, f) => c[3] ? txt(t, c == sp.at(-1) ? c.x + c[1] : c.x + c[1] - 10, yy, G, f, true) : txt(t, c.x, yy, G, f);
@@ -931,8 +977,8 @@ function pdf(titel, l, nach) {
   if (firma()) { txt(firma(), R, y, 11); y -= 24 }
   for (const z of umbruch(titel, B, 17, 1)) { txt(z, R, y, 17, 1); y -= 21 }
   y -= 9; kopf();
-  const xs = kunde ? xgr(l) : []; /* the lists of hours are for the wages, so machines without driver only go to the customer */
-  for (const j of kunde ? l.flatMap(j => [j, ...extra(j).map(e => ({ datum: j.datum, x: { Datum: dDate(j.datum), Arbeit: 'Maschine ohne Fahrer', Maschine: e.name, Stunden: dez(e.min) } }))]) : l) {
+  const xs = kunde && !eigen ? xgr(l) : []; /* the lists of hours are for the wages, so machines without driver only go to the customer */
+  for (const j of kunde && !eigen ? l.flatMap(j => [j, ...extra(j).map(e => ({ datum: j.datum, x: { Datum: dDate(j.datum), Arbeit: 'Maschine ohne Fahrer', Maschine: e.name, Stunden: dez(e.min) } }))]) : l) {
     const z = sp.map(c => umbruch(j.x ? j.x[c[0]] : c[2](j), c[1] - (c == sp.at(-1) ? 0 : 8), G, 0)), h = Math.max(...z.map(a => a.length)) * 11;
     if (y - h < R + 14) { neu(); kopf() }
     z.forEach((a, i) => a.forEach((t, n) => zelle(sp[i], t, y - n * 11, 0)));
