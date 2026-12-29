@@ -74,9 +74,7 @@ const TABS = CHEF ? [['ueb', 'Übersicht'], ['plan', 'Planung'], ['erf', 'Erfass
 const SCENE = `<svg class="scene" viewBox="0 0 800 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 122Q140 88 300 114T620 100T800 116V200H0Z" class="hill"/><path d="M0 146H800V200H0Z" class="stub"/><path d="M500 118Q650 112 800 116V200H500Z" class="corn"/><g id="ears"></g><ellipse cx="385" cy="181" rx="142" ry="8" fill="#0004"/><g class="bob"><path d="M262 84H420V142H284Q262 136 262 112Z" fill="#c92a1c"/><path d="M262 112Q262 136 284 142H420V124H262Z" fill="#8e1a10"/><path d="M284 84 296 62H398L406 84Z" fill="#a72115"/><path d="M414 142V70Q414 60 424 60H452Q462 60 466 70L476 116V142Z" fill="#23271c"/><path d="M422 70H450Q456 70 458 76L466 114H422Z" class="glas"/><path d="M408 54H464V62H408Z" fill="#c92a1c"/><path d="M300 72 238 52 234 60 296 82Z" fill="#c9c9bd"/><path d="M280 96H396V103H280Z" fill="#fff"/><path d="M462 128 520 154 514 168 456 144Z" fill="#6d1209"/><path d="M508 142H524L530 176H502Z" fill="#c92a1c"/></g><g class="spin"><circle cx="536" cy="142" r="27" fill="none" stroke="#23271c" stroke-width="4"/><path d="M536 115V169M509 142H563M517 123 555 161M517 161 555 123" stroke="#23271c" stroke-width="3"/></g><circle cx="436" cy="146" r="35" fill="#1b1d17"/><g class="spin"><circle cx="436" cy="146" r="19" fill="#f4e9c8"/><path d="M436 130V162M420 146H452" stroke="#1b1d17" stroke-width="4"/></g><circle cx="300" cy="159" r="22" fill="#1b1d17"/><g class="spin"><circle cx="300" cy="159" r="11" fill="#f4e9c8"/><path d="M300 150V168M291 159H309" stroke="#1b1d17" stroke-width="3"/></g></svg>`;
 const SEITEN = {
   erf: `<div class="hero" id="hero"><div class="wrap"><div id="clock">0:00</div><p id="what"></p><p id="where"></p><p id="hint"></p><p id="map"></p><div id="ctl" class="row"></div></div>${SCENE}<img id="titel" alt="" hidden></div>
-  <div class="wrap"><div id="geplant"></div><h2 id="sthead">Neue Arbeit starten</h2><div id="leer"></div><div class="chips" id="works" role="group" aria-label="Arbeit"></div>
-  <h3>Fahrzeug</h3><div class="chips" id="fzs" role="group" aria-label="Fahrzeug"></div><h3>Gerät</h3><div class="chips" id="ges" role="group" aria-label="Gerät"></div>
-  <div class="two"><div class="full"><label for="s-kunde">Kunde (Betrieb)</label><input id="s-kunde" list="dl-kunden" autocomplete="off" placeholder="Name des Betriebs"><div class="chips" id="kchips"></div></div>
+  <div class="wrap"><div id="geplant"></div><h2 id="sthead">Neue Arbeit starten</h2><div id="leer"></div><div class="two wahl"><label class="full">Arbeit<select id="s-arbeit"></select></label><label>Fahrzeug<select id="s-fz"></select></label><label>Gerät<select id="s-ge"></select></label><div class="full"><label for="s-kunde">Kunde (Betrieb)</label><input id="s-kunde" list="dl-kunden" autocomplete="off" placeholder="Name des Betriebs"><div class="chips" id="kchips"></div></div>
   <label>Schlag<input id="s-schlag" autocomplete="off" placeholder="z. B. Mühlenfeld"></label><label>Fläche in ha<input id="s-ha" inputmode="decimal" autocomplete="off" placeholder="z. B. 4,5"></label>
   <label class="full">Beginn (leer = jetzt)<input id="s-von" type="time" autocomplete="off"></label></div>
   <p class="err" id="s-err" role="alert"></p><div class="row go"><button class="red" id="b-start">Arbeit starten</button><button data-nach>Nachtragen</button></div></div>`,
@@ -156,11 +154,12 @@ function erf() {
   if (!ws.some(w => w.id == sel)) pick(ws[0]?.id || '');
   put($('leer'), ws.length ? '' : `<div class="empty"><p>${CHEF ? 'Lege unter Betrieb zuerst Arbeiten und Maschinen an.' : 'Dein Chef hat noch keine Arbeiten angelegt.'}</p></div>`);
   fz = live(fz, 'maschine'); ge = live(ge, 'maschine');
-  const neu = a => CHEF ? `<button data-neu="${a}" data-wahl aria-label="Neu anlegen">+ Neu</button>` : '';
-  put($('works'), ws.map(w => `<button data-w="${esc(w.id)}" aria-pressed="${w.id == sel}">${esc(w.name)}</button>`).join('') + neu('arbeit'));
-  for (const [el, art, on, ohne] of [['fzs', 'f', fz, 'Ohne Fahrzeug'], ['ges', 'g', ge, 'Ohne Gerät']]) put($(el), [...stamm('maschine').filter(m => m.typ == art), { id: '', name: ohne }].map(m => `<button data-m="${esc(m.id)}" data-typ="${art}" aria-pressed="${m.id == on}">${esc(m.name)}</button>`).join('') + (CHEF ? `<button data-neu="maschine" data-typ="${art}" data-wahl aria-label="Neu anlegen">+ Neu</button>` : ''));
+  /* "+" is no id, it opens the dialog for a new entry */
+  const wahl = (i, l, on, neu) => { put($(i), l.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('') + (CHEF ? `<option value="+">+ ${neu} anlegen</option>` : '')); $(i).value = on };
+  wahl('s-arbeit', ws.length ? ws : [{ id: '', name: 'Noch keine Arbeit' }], sel, 'Neue Arbeit');
+  for (const [i, art, on, ohne, neu] of [['s-fz', 'f', fz, 'Ohne Fahrzeug', 'Neues Fahrzeug'], ['s-ge', 'g', ge, 'Ohne Gerät', 'Neues Gerät']]) wahl(i, [{ id: '', name: ohne }, ...stamm('maschine').filter(m => m.typ == art)], on, neu);
   const rec = [...new Set([...meine.map(x => x.kundeId), ...stamm('kunde').map(k => k.id)])].filter(i => X.S.stamm[i] && !X.S.stamm[i].deleted).slice(0, 8);
-  put($('kchips'), rec.map(i => `<button data-k="${esc(i)}">${esc(sname(i))}</button>`).join('') + neu('kunde')); marks();
+  put($('kchips'), rec.map(i => `<button data-k="${esc(i)}">${esc(sname(i))}</button>`).join('') + (CHEF ? '<button data-neu="kunde" data-wahl aria-label="Neuen Kunden anlegen">+ Neu</button>' : '')); marks();
 }
 const monL = () => done().filter(j => j.datum.startsWith(mon) && (CHEF ? !mf || j.user_id == mf : j.user_id == X.id));
 const monN = () => new Date(+mon.slice(0, 4), +mon.slice(5) - 1, 1).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
@@ -422,6 +421,11 @@ $('b-start').onclick = () => {
   beginne(j, von);
   for (const i of ['s-kunde', 's-schlag', 's-ha', 's-von']) $(i).value = ''; marks();
 };
+for (const [i, art, typ] of [['s-arbeit', 'arbeit'], ['s-fz', 'maschine', 'f'], ['s-ge', 'maschine', 'g']]) $(i).onchange = e => {
+  const v = e.target.value; $('s-err').textContent = '';
+  if (v == '+') openSt(art, null, true, typ); else if (i == 's-arbeit') pick(v); else if (typ == 'f') fz = v; else ge = v;
+  render();
+};
 $('s-kunde').oninput = () => { $('s-err').textContent = ''; marks() };
 $('ctl').onclick = e => {
   const a = e.target.dataset.act, x = active(); if (!a || !x) return; const { id, ...j } = x, now = Date.now();
@@ -453,7 +457,7 @@ if (CHEF) {
 document.addEventListener('click', async e => {
   const b = e.target.closest('button') || e.target.closest('tr[data-job]'); if (!b || $('form').contains(b)) return; const d = b.dataset;
   if (d.t) { tab = d.t; wen = null; render(); scrollTo(0, 0); if (tab == 'betr') ladeEinl() }
-  if (d.w) { pick(d.w); render() } if ('m' in d) { d.typ == 'f' ? fz = d.m : ge = d.m; render() } if (d.k) { $('s-kunde').value = sname(d.k); $('s-err').textContent = ''; marks() }
+  if (d.k) { $('s-kunde').value = sname(d.k); $('s-err').textContent = ''; marks() }
   if ('nach' in d) openJob('e-' + uid(), { j: { ...draft(), user_id: CHEF && tab == 'std' && mf ? mf : X.id } });
   if (d.los) los(d.los); if (d.fahrt) los(d.fahrt, true); if (d.plan) openPlan(d.plan); if (d.zwi) { setZwi(+d.zwi && Date.now()); render() }
   if (d.job) openJob(d.job); if (d.neu) openSt(d.neu, null, 'wahl' in d, d.typ); if (d.st) openSt(X.S.stamm[d.st].art, d.st);

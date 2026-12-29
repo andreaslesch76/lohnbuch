@@ -1,12 +1,11 @@
 /* Was gerade geprüft werden soll. Bei jeder neuen Testfassung anpassen: Fassung hochzählen, Punkte austauschen. */
 window.PRUEFEN = {
-  fassung: 'Test 1',
-  text: 'Gleicher Stand wie die echte App (v7).',
+  fassung: 'Test 2',
+  text: 'Neu: Arbeit, Fahrzeug und Gerät sind unter Erfassen jetzt Dropdown-Menüs.',
   punkte: [
-    { id: 'v7-plan', titel: 'Auftrag planen', wie: 'Chef-App, Planung: Auftrag für „Test Mitarbeiter“ anlegen. Er erscheint in der Mitarbeiter-App unter Erfassen.' },
-    { id: 'v7-fahrt', titel: 'Fahrt und Pause', wie: 'Erfassen: „Fahrt dorthin“, dann „Arbeit starten“. Pause machen und weiterarbeiten.' },
-    { id: 'v7-weiter', titel: 'Später weiterführen', wie: 'Auftrag beenden und „Noch nicht fertig“ ankreuzen. Danach steht dort „Weiterführen“.' },
-    { id: 'v7-ohne', titel: 'Maschine ohne Fahrer', wie: 'Einen Eintrag ändern, „+ Maschine ohne Fahrer“ antippen. Unter Abrechnen stehen die Stunden getrennt.' },
-    { id: 'v7-pdf', titel: 'PDF auf dem Handy', wie: 'Abrechnen, Kunde antippen, „PDF erstellen“. Lässt sich die Datei öffnen?' }
+    { id: 't2-wahl', titel: 'Auswählen und starten', wie: 'Erfassen: Arbeit, Fahrzeug und Gerät im Menü wählen, Kunde eintragen, „Arbeit starten“. Oben muss alles richtig stehen.' },
+    { id: 't2-vorschlag', titel: 'Vorschlag passt sich an', wie: 'Eine andere Arbeit wählen. Fahrzeug und Gerät springen auf die zuletzt benutzten.' },
+    { id: 't2-neu', titel: 'Neu anlegen (nur Chef-App)', wie: 'Im Menü ganz unten „+ Neues Gerät anlegen“ wählen und speichern. Das neue Gerät ist danach ausgewählt.' },
+    { id: 't2-uebersicht', titel: 'Übersichtlich genug?', wie: 'Ist die Seite Erfassen jetzt gut zu bedienen, auch mit dem Daumen?' }
   ]
 };
