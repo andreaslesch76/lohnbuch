@@ -55,7 +55,7 @@ function zeige() {
   <div class="punkt" data-p="sonst"><b>Weitere Fehler oder Wünsche</b><textarea rows="3" aria-label="Weitere Fehler oder Wünsche">${esc(urteil.sonst?.t)}</textarea></div>
   ${fehler.length ? `<h3>Fehlermeldungen</h3><pre>${esc(fehler.join('\n'))}</pre>` : ''}
   <div class="row go"><button type="button" class="main" data-tw="bericht">${navigator.share ? 'Ergebnis teilen' : 'Ergebnis kopieren'}</button></div><p class="mute" data-meldung role="status" style="margin-top:8px"></p>
-  <h3>Werkzeuge</h3><div class="row"><button type="button" data-tw="wechsel">Zur ${CHEF ? 'Mitarbeiter-App' : 'Chef-App'}</button><button type="button" data-tw="neu">Beispieldaten neu laden</button><button type="button" data-tw="leer">Ganz leer beginnen</button></div>
+  <h3>Werkzeuge</h3><div class="row"><button type="button" data-tw="wechsel">Zur ${CHEF ? 'Mitarbeiter-App' : 'Chef-App'}</button><button type="button" data-tw="neu">Beispieldaten neu laden</button><button type="button" data-tw="leer">Ganz leer beginnen</button><button type="button" data-tw="neues">„Was ist neu“ wieder zeigen</button></div>
   <div class="row go"><button type="button" data-tw="zu">Schließen</button></div>`;
 }
 async function klick(e) {
@@ -63,6 +63,7 @@ async function klick(e) {
   if (b.dataset.u) { const alt = urteil[id] || {}; urteil[id] = { ...alt, u: alt.u == b.dataset.u ? '' : b.dataset.u }; merke(UK, urteil); zeichen(); for (const x of b.parentElement.children) x.setAttribute('aria-pressed', x.dataset.u == urteil[id].u); b.closest('[data-p]').querySelector('textarea').hidden = urteil[id].u != 'fehler'; return }
   const w = b.dataset.tw;
   if (w == 'zu') dlg.close();
+  if (w == 'neues') { localStorage.removeItem('lohnbuch-neues-test-' + (CHEF ? 'chef' : 'ma')); location.reload() }
   if (w == 'wechsel') location.href = CHEF ? 'index.html' : 'chef.html';
   if (w == 'neu' || w == 'leer') {
     if (!b.dataset.sicher) { b.dataset.sicher = 1; b.textContent = 'Testdaten ersetzen? Nochmal tippen'; return }

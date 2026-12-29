@@ -103,7 +103,7 @@ $('root').innerHTML = `<header class="top"><h1>${CHEF ? 'Lohnbuch Chef' : 'Lohnb
 <dialog id="dlg"><form id="form" novalidate></form></dialog>
 <dialog id="pick" aria-labelledby="q-titel"><div class="head"><h2 id="q-titel" tabindex="-1" autofocus></h2><button type="button" id="q-zu">Schließen</button></div><input id="q-text" type="search" autocomplete="off" autocapitalize="words" enterkeyhint="done"><div id="q-abc" role="group" aria-label="Anfangsbuchstabe"></div><div id="q-list"></div><button type="button" id="q-neu"></button></dialog><div id="toast" role="status" hidden></div>`;
 { let e = ''; for (let x = 572; x < 800; x += 11) { const h = 108 + (x * 7 % 13); e += `M${x} 176V${h}M${x} ${h + 12}l-4 -7M${x} ${h + 12}l4 -7M${x} ${h + 20}l-4 -6M${x} ${h + 20}l4 -6` } $('ears').innerHTML = `<path d="${e}"/>` }
-const KONTO = `<h2>Mein Konto</h2><p class="mute" data-wer style="margin:6px 0 14px"></p><div class="row"><button data-sync>Jetzt übertragen</button><button data-pw>Passwort ändern</button><button class="del" data-ab>Abmelden</button></div>`;
+const KONTO = `<h2>Mein Konto</h2><p class="mute" data-wer style="margin:6px 0 14px"></p><div class="row"><button data-sync>Jetzt übertragen</button><button data-pw>Passwort ändern</button><button data-neues>Was ist neu?</button><button class="del" data-ab>Abmelden</button></div>`;
 for (const el of document.querySelectorAll('[data-konto]')) el.innerHTML = KONTO;
 
 /* ---------- Anzeige ---------- */
@@ -323,6 +323,35 @@ $('login').addEventListener('submit', async e => {
   } finally { b.disabled = false }
 });
 
+/* ---------- Was ist neu ----------
+   Newest first. nr = number in sw.js, nur: 'chef' or 'ma' for lines of one app. Shown once after an update, later under "Was ist neu?" */
+const NEUES = [
+  { nr: 9, datum: '2026-12-29', punkte: [
+    { t: 'Was ist neu', x: 'Nach einer Änderung zeigt die App einmal dieses Fenster. Später findest du es unter ' + (CHEF ? 'Betrieb' : 'Konto') + ' bei „Was ist neu?“.' },
+    { t: 'Auswahllisten', x: 'Kunde, Arbeit, Fahrzeug und Gerät wählst du unter Erfassen aus einer Liste. Mit einem Anfangsbuchstaben oder der Suche findest du schnell das Richtige.' },
+    { t: 'Neuer Kunde', x: 'In der Kundenliste den Namen eintippen und auf „neu eintragen“ tippen.' },
+    { t: 'Neues anlegen', x: 'Neue Arbeiten, Fahrzeuge und Geräte legst du unter Erfassen direkt in der Liste an, ganz unten.', nur: 'chef' },
+    { t: 'Neue Fassungen', x: 'Die App lädt Änderungen jetzt von selbst.' }] },
+  { nr: 7, datum: '2026-12-28', punkte: [
+    { t: 'Planung', x: 'Aufträge mit Fahrer, Tag, Kunde, Arbeit und Maschine vorausplanen.', nur: 'chef' },
+    { t: 'Aufträge starten', x: 'Geplante Aufträge stehen unter Erfassen. „Starten“ oder „Fahrt dorthin“ antippen. Die Reihenfolge ist frei, Unfertiges lässt sich später weiterführen.' },
+    { t: 'Maschine ohne Fahrer', x: 'Fährt der Kunde selbst, zählt nur die Maschine, kein Lohn.' },
+    { t: 'PDF erstellen', x: 'Die Stunden werden direkt als PDF heruntergeladen.' }] }
+];
+const NK = 'lohnbuch-neues-' + (X.DEMO ? 'test-' : '') + (CHEF ? 'chef' : 'ma');
+let neuAuf = false, neuDa = false;
+const gelesen = () => { try { return +localStorage.getItem(NK) || 0 } catch { return NEUES[0].nr } }; /* without storage it would pop up at every start */
+function neuesDlg(l) {
+  neuAuf = true;
+  open({ kind: 'neues' }, `<h2>Was ist neu?</h2>${l.map(v => `<p class="day">${dDate(v.datum)}</p><ul class="neues">${v.punkte.filter(p => !p.nur || p.nur == (CHEF ? 'chef' : 'ma')).map(p => `<li><b>${esc(p.t)}:</b> ${esc(p.x)}</li>`).join('')}</ul>`).join('')}<div class="foot row"><button type="button" class="main" data-close>Verstanden</button></div>`);
+}
+/* waits until nobody is typing; who never saw one gets only the newest entry */
+function neuesZeigen() {
+  if (neuDa || !X.me || $('app').hidden || document.hidden || document.querySelector('dialog[open]') || ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+  neuDa = true; const g = gelesen(), l = g ? NEUES.filter(v => v.nr > g) : NEUES.slice(0, 1); if (l.length) neuesDlg(l);
+}
+$('dlg').addEventListener('close', () => { if (neuAuf) { neuAuf = false; try { localStorage.setItem(NK, NEUES[0].nr) } catch {} } });
+
 /* ---------- Dialoge ---------- */
 const f = (id, l, v, x = '') => `<label ${x.includes('full') ? 'class="full"' : ''}>${l}<input id="${id}" value="${esc(v)}" ${x.replace('full', '')} autocomplete="off"></label>`;
 const msel = (id, l, typ, v, alt) => { const o = stamm('maschine').filter(m => m.typ == typ); if (v && !o.some(m => m.id == v)) o.push({ id: v, name: sname(v, alt) }); return `<label>${l}<select id="${id}"><option value="">Ohne</option>${o.map(m => `<option value="${esc(m.id)}"${m.id == v ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>` };
@@ -520,6 +549,7 @@ document.addEventListener('click', async e => {
   if ('mark' in d) { const l = openL(wen).map(j => j.id), set = v => l.forEach(id => X.setze('einsaetze', id, { abgerechnet: v })); set(day()); toast(l.length + (l.length > 1 ? ' Einträge' : ' Eintrag') + ' abgerechnet', () => set(null)) }
   if ('sync' in d) { await X.abgleich(); toast(syncText()) }
   if ('pw' in d) X.DEMO ? toast('Im Testbetrieb gibt es kein Passwort') : pwDlg();
+  if ('neues' in d) neuesDlg(NEUES);
   if ('ab' in d) { if (X.DEMO) return toast('Im Testbetrieb gibt es keine Anmeldung'); if (X.offen && !b.dataset.sicher) { b.dataset.sicher = 1; b.textContent = X.offen + ' Änderungen gehen verloren. Trotzdem abmelden?'; return } delete b.dataset.sicher; b.textContent = 'Abmelden'; regArt = false; await X.abmelden() }
   if ('reg' in d) { regArt = !regArt; render() }
   if ('verg' in d) { const m = $('l-mail').value.trim(); if (!m) return $('l-err').textContent = 'Bitte zuerst deine E-Mail eingeben.'; try { await X.vergessen(m); $('l-err').textContent = 'Wenn es das Konto gibt, bekommst du eine E-Mail mit einem Link.' } catch (x) { $('l-err').textContent = x.message } }
@@ -593,7 +623,7 @@ function pdf(titel, l, nach) {
 /* ---------- Start ---------- */
 let koepfe = 0;
 X.beiAenderung(() => { render(); const n = team().length; if (n != koepfe) { koepfe = n; if (X.me) ladeEinl() } }); /* someone joined: the open invitation is gone */
-render(); setInterval(tick, 1000);
+render(); setInterval(tick, 1000); setInterval(neuesZeigen, 1000);
 (async () => {
   let neuPw = false; try { neuPw = await X.ausLink() } catch (x) { toast(x.message) }
   await X.laden(); if (neuPw && X.me) pwDlg(); if (X.me) ladeEinl();
