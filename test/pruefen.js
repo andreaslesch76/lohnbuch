@@ -1,8 +1,9 @@
 /* Was gerade geprüft werden soll. Bei jeder neuen Testfassung anpassen: Fassung hochzählen, Punkte austauschen. */
 window.PRUEFEN = {
-  fassung: 'Test 13',
+  fassung: 'Test 14',
   text: 'Neu: Schläge mit Luftbild, Feldgrenzen und Hektar. Die Karte öffnet sich rund um Witzwort.',
   punkte: [
+    { id: 't14-dunkel', titel: 'Farben im dunklen Modus', wie: 'Handy im dunklen Modus, Abrechnen: Rot (abgerechnet) und Gelb (offen) sind jetzt kräftiger. Auf einen Blick zu unterscheiden, auch draußen?' },
     { id: 't13-pc', titel: 'Abrechnen nur am PC', wie: 'Chef-App am Handy: Abrechnen, Kunde antippen. Du siehst alle Einträge und kannst sie kopieren, aber nicht abrechnen. Am PC stehen dort zusätzlich „Als abgerechnet markieren“, PDF und CSV.' },
     { id: 't12-jahr', titel: 'Abrechnen nach Monaten', wie: 'Chef-App am PC: Abrechnen. Oben das Jahr: Gelb ist offen, Rot ist abgerechnet. Einen Monat antippen, darunter stehen seine Kunden. Einen Kunden als abgerechnet markieren: Er bleibt stehen und wird rot, das Monatsfeld füllt sich.' },
     { id: 't11-rot', titel: 'Abgerechnetes in Rot', wie: 'Chef-App am PC: Unter Abrechnen einen Kunden als abgerechnet markieren, dann Stunden öffnen. Seine Einträge sind hellrot hinterlegt. Gut zu erkennen und noch gut zu lesen?' },
