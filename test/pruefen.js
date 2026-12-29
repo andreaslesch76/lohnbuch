@@ -1,8 +1,9 @@
 /* Was gerade geprüft werden soll. Bei jeder neuen Testfassung anpassen: Fassung hochzählen, Punkte austauschen. */
 window.PRUEFEN = {
-  fassung: 'Test 15',
+  fassung: 'Test 16',
   text: 'Neu: Schläge mit Luftbild, Feldgrenzen und Hektar. Die Karte öffnet sich rund um Witzwort.',
   punkte: [
+    { id: 't16-zufahrten', titel: 'Mehrere Zufahrten', wie: 'Chef-App: Betrieb, Schläge, einen Schlag öffnen, „Auf der Karte ändern“, „Zufahrten setzen“. Zwei Stellen antippen, übernehmen und speichern. Eine gesetzte Zufahrt noch einmal antippen entfernt sie. In der Mitarbeiter-App steht beim Schlag dann für jede Zufahrt ein eigener Knopf.' },
     { id: 't15-maps', titel: 'Hof in Google Maps', wie: 'Mitarbeiter-App: Einen Auftrag bei „Hof Musterfeld“ starten, dann „Hof in Google Maps öffnen“. Maps zeigt das Landeshaus in Kiel, das ist nur eine Beispielanschrift. Andere Testkunden haben keine Anschrift, dort fehlt der Knopf.' },
     { id: 't14-dunkel', titel: 'Farben im dunklen Modus', wie: 'Handy im dunklen Modus, Abrechnen: Rot (abgerechnet) und Gelb (offen) sind jetzt kräftiger. Auf einen Blick zu unterscheiden, auch draußen?' },
     { id: 't13-pc', titel: 'Abrechnen nur am PC', wie: 'Chef-App am Handy: Abrechnen, Kunde antippen. Du siehst alle Einträge und kannst sie kopieren, aber nicht abrechnen. Am PC stehen dort zusätzlich „Als abgerechnet markieren“, PDF und CSV.' },

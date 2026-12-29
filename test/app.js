@@ -69,11 +69,12 @@ const live = (id, art) => stamm(art).some(m => m.id == id) ? id : '';
 const saveJob = (id, j) => { const { id: _, user_id, abgerechnet, ...data } = j; X.setze('einsaetze', id, { user_id: user_id || X.id, abgerechnet: abgerechnet || null, data, deleted: false }) };
 
 /* ---------- Schläge ----------
-   stamm art 'schlag': name, kundeId, ha, notiz, g (Flächen, siehe karte.js), zu (Zufahrt). Name und ha stehen zusätzlich im Einsatz, freier Text bleibt möglich */
+   stamm art 'schlag': name, kundeId, ha, notiz, g (Flächen, siehe karte.js), zu (Zufahrten [[Breite, Länge], ...], früher nur eine als [Breite, Länge]). Name und ha stehen zusätzlich im Einsatz, freier Text bleibt möglich */
 const sfind = (kid, name) => kid && name ? stamm('schlag').find(s => s.kundeId == kid && same(s.name, name))?.id || '' : '';
 const feld = o => { if (!o?.schlag) return; const r = X.S.stamm[o.schlagId], i = r && !r.deleted ? r.id : sfind(o.kundeId, o.schlag); return i ? { ...X.S.stamm[i].data, id: i } : undefined };
-const hatKarte = s => !!s && (s.g?.length > 0 || !!s.zu);
-const hinA = s => { const z = s.zu || Karte.mitte(s.g || []); return z ? `<a class="knopf" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&amp;destination=${+z[0]},${+z[1]}">Hinfahren</a>` : '' };
+const zuf = s => !s?.zu?.length ? [] : Array.isArray(s.zu[0]) ? s.zu : [s.zu];
+const hatKarte = s => !!s && (s.g?.length > 0 || zuf(s).length > 0);
+const hinA = s => { const l = zuf(s), m = !l.length && Karte.mitte(s.g || []); return (m ? [m] : l).map((z, i) => `<a class="knopf" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&amp;destination=${+z[0]},${+z[1]}">${l.length > 1 ? 'Zur Zufahrt ' + (i + 1) : 'Hinfahren'}</a>`).join('') };
 /* the field is a list only if the customer has Schläge, otherwise plain text as before */
 function schlagFeld(p) {
   const e = $(p + '-schlag'), k = $(p + '-kunde'); if (!e || !k) return;
@@ -122,7 +123,7 @@ $('root').innerHTML = `<header class="top"><h1>${CHEF ? 'Lohnbuch Chef' : 'Lohnb
 <nav aria-label="Bereiche"><div style="--n:${TABS.length}">${TABS.map(([t, n]) => `<button data-t="${t}"><svg viewBox="0 0 24 24">${IC[t]}</svg>${n}</button>`).join('')}</div></nav></div>
 <dialog id="dlg"><form id="form" novalidate></form></dialog>
 <dialog id="pick" aria-labelledby="q-titel"><div class="head"><h2 id="q-titel" tabindex="-1" autofocus></h2><button type="button" id="q-zu">Schließen</button></div><input id="q-text" type="search" autocomplete="off" autocapitalize="words" enterkeyhint="done"><div id="q-abc" role="group" aria-label="Anfangsbuchstabe"></div><div id="q-list"></div><button type="button" id="q-neu"></button></dialog>
-<dialog id="kdlg" aria-labelledby="k-titel"><div class="head"><h2 id="k-titel"></h2><button type="button" id="k-schl">Schließen</button></div><div id="k-such"><input id="k-ort" type="search" autocomplete="off" placeholder="Ort suchen" aria-label="Ort suchen"><div id="k-orte"></div></div><div id="k-karte" aria-label="Karte"></div><div id="k-modus" class="row" role="group" aria-label="Was machst du auf der Karte?"><button type="button" data-modus="feld">Feld antippen</button><button type="button" data-modus="zeichnen">Selbst zeichnen</button><button type="button" data-modus="zufahrt">Zufahrt setzen</button></div><div id="k-text" role="status"></div><div id="k-foot" class="row"></div></dialog><div id="toast" role="status" hidden></div>`;
+<dialog id="kdlg" aria-labelledby="k-titel"><div class="head"><h2 id="k-titel"></h2><button type="button" id="k-schl">Schließen</button></div><div id="k-such"><input id="k-ort" type="search" autocomplete="off" placeholder="Ort suchen" aria-label="Ort suchen"><div id="k-orte"></div></div><div id="k-karte" aria-label="Karte"></div><div id="k-modus" class="row" role="group" aria-label="Was machst du auf der Karte?"><button type="button" data-modus="feld">Feld antippen</button><button type="button" data-modus="zeichnen">Selbst zeichnen</button><button type="button" data-modus="zufahrt">Zufahrten setzen</button></div><div id="k-text" role="status"></div><div id="k-foot" class="row"></div></dialog><div id="toast" role="status" hidden></div>`;
 { let e = ''; for (let x = 572; x < 800; x += 11) { const h = 108 + (x * 7 % 13); e += `M${x} 176V${h}M${x} ${h + 12}l-4 -7M${x} ${h + 12}l4 -7M${x} ${h + 20}l-4 -6M${x} ${h + 20}l4 -6` } $('ears').innerHTML = `<path d="${e}"/>` }
 const KONTO = `<h2>Mein Konto</h2><p class="mute" data-wer style="margin:6px 0 14px"></p><div class="row"><button data-sync>Jetzt übertragen</button><button data-pw>Passwort ändern</button><button data-neues>Was ist neu?</button><button class="del" data-ab>Abmelden</button></div>`;
 for (const el of document.querySelectorAll('[data-konto]')) el.innerHTML = KONTO;
@@ -387,6 +388,7 @@ const NEUES = [
     { t: 'Schläge mit Karte', x: 'Unter Betrieb legst du Schläge für deine Kunden an. Feld auf dem Luftbild antippen, die App übernimmt Grenze und Hektar.', nur: 'chef' },
     { t: 'Schlag wählen', x: 'Hat der Kunde Schläge, wählst du sie aus einer Liste und die Hektar stehen schon da. Ein anderer Name lässt sich weiter eintippen.' },
     { t: 'Karte und Hinfahren', x: 'Bei geplanten und laufenden Arbeiten zeigt die App das Feld auf der Karte. „Hinfahren“ öffnet Google Maps.' },
+    { t: 'Mehrere Zufahrten', x: 'Ein Schlag kann mehrere Zufahrten haben. Auf der Karte sind sie nummeriert, und jede hat einen eigenen Knopf für Google Maps.' },
     { t: 'Was ist neu', x: 'Nach einer Änderung zeigt die App einmal dieses Fenster. Später findest du es unter ' + (CHEF ? 'Betrieb' : 'Konto') + ' bei „Was ist neu?“.' },
     { t: 'Auswahllisten', x: 'Kunde, Arbeit, Fahrzeug und Gerät wählst du unter Erfassen aus einer Liste. Mit einem Anfangsbuchstaben oder der Suche findest du schnell das Richtige.' },
     { t: 'Neuer Kunde', x: 'In der Kundenliste den Namen eintippen und auf „neu eintragen“ tippen.' },
@@ -492,7 +494,7 @@ function calc() { const c = $('j-calc'); if (!c) return; try { const n = readJob
 const ART = { kunde: 'Kunde', maschine: 'Maschine', arbeit: 'Arbeit', schlag: 'Schlag' };
 function openSt(art, id, wahl, typ = 'f') {
   const r = id ? X.S.stamm[id].data : {}, neu = { kunde: 'Neuer Kunde', maschine: 'Neue Maschine', arbeit: 'Neue Arbeit', schlag: 'Neuer Schlag' }[art];
-  open({ kind: 'st', art, id: id || (art == 'schlag' ? 'sl' : art[0]) + '-' + uid(), wahl, geo: { g: r.g || [], zu: r.zu || null } }, `<h2>${id ? ART[art] + ' ändern' : neu}</h2><div class="two">${f('x-name', 'Name', r.name, 'full')}` + {
+  open({ kind: 'st', art, id: id || (art == 'schlag' ? 'sl' : art[0]) + '-' + uid(), wahl, geo: { g: r.g || [], zu: zuf(r) } }, `<h2>${id ? ART[art] + ' ändern' : neu}</h2><div class="two">${f('x-name', 'Name', r.name, 'full')}` + {
     kunde: f('x-ort', 'Anschrift', r.ort, 'full') + f('x-tel', 'Telefon', r.tel, 'full type="tel"') + (r.ort ? `<p class="full">${mapA(r.ort, 'Anschrift in Google Maps öffnen')}</p>` : ''),
     maschine: `<label class="full">Art<select id="x-typ"><option value="f">Fahrzeug (fährt selbst)</option><option value="g"${(r.typ || typ) == 'g' ? ' selected' : ''}>Gerät (wird angebaut)</option></select></label>`,
     arbeit: msel('x-fz', 'Übliches Fahrzeug', 'f', id ? r.fzId : wahl ? fz : '') + msel('x-ge', 'Übliches Gerät', 'g', id ? r.geId : wahl ? ge : '')
@@ -504,8 +506,8 @@ function openSt(art, id, wahl, typ = 'f') {
 }
 let mini = null;
 function klein2() {
-  const { g, zu } = D.geo, da = g.length || zu; mini?.weg(); mini = null; $('x-map').hidden = !da; $('x-feld').textContent = da ? 'Auf der Karte ändern' : 'Feld auf der Karte wählen';
-  if (da) { mini = Karte($('x-map'), { fest: true }); mini.wahl = g; mini.zu = zu; mini.zeige([...g.flatMap(p => p[0]), ...(zu ? [zu] : [])]) }
+  const { g, zu } = D.geo, da = g.length || zu.length; mini?.weg(); mini = null; $('x-map').hidden = !da; $('x-feld').textContent = da ? 'Auf der Karte ändern' : 'Feld auf der Karte wählen';
+  if (da) { mini = Karte($('x-map'), { fest: true }); mini.wahl = g; mini.zu = zu; mini.zeige([...g.flatMap(p => p[0]), ...zu]) }
 }
 
 /* ---------- Karte: ansehen (Fahrer) und Feld wählen (Chef) ---------- */
@@ -519,7 +521,7 @@ $('kdlg').addEventListener('close', () => { if ($('kdlg').open) return; K?.k.weg
 $('k-schl').onclick = () => $('kdlg').close();
 function karteZeigen(id) {
   const s = X.S.stamm[id]?.data; if (!hatKarte(s)) return; const k = karteAuf(s.name, { nur: true }); K = { k };
-  k.wahl = s.g || []; k.zu = s.zu; k.zeige([...k.wahl.flatMap(p => p[0]), ...(s.zu ? [s.zu] : [])]);
+  k.wahl = s.g || []; k.zu = zuf(s); k.zeige([...k.wahl.flatMap(p => p[0]), ...k.zu]);
   $('k-text').innerHTML = `<b>${esc([sname(s.kundeId), s.ha != null ? nf(s.ha) + ' ha' : ''].filter(Boolean).join(', '))}</b>${s.notiz ? `<br>${esc(s.notiz)}` : ''}`; $('k-foot').innerHTML = hinA(s);
 }
 const haG = g => Math.round(g.reduce((a, p) => a + Karte.ha(p), 0) * 100) / 100;
@@ -528,21 +530,21 @@ function karteWaehlen() {
   const k = karteAuf($('x-name').value.trim() || 'Feld wählen', {
     tippen: karteTipp, stand: s => { if (K) { K.stand = s; karteText() } }
   });
-  K = { k, modus: 'feld', stand: '', sagt: '', start: JSON.stringify(D.geo.g), arten: new Map() }; k.felder = true; k.wahl = [...D.geo.g]; k.zu = D.geo.zu; k.andere = nachbarn.flatMap(s => s.g); karteText();
-  const pkt = [...k.wahl.flatMap(p => p[0]), ...(k.zu ? [k.zu] : [])]; pkt.length ? k.zeige(pkt) : k.zeige(umkreis(), 0);
+  K = { k, modus: 'feld', stand: '', sagt: '', start: JSON.stringify(D.geo.g), arten: new Map() }; k.felder = true; k.wahl = [...D.geo.g]; k.zu = [...D.geo.zu]; k.andere = nachbarn.flatMap(s => s.g); karteText();
+  const pkt = [...k.wahl.flatMap(p => p[0]), ...k.zu]; pkt.length ? k.zeige(pkt) : k.zeige(umkreis(), 0);
 }
 function karteText() {
   const { k, modus, stand, sagt } = K, n = k.wahl.length;
   for (const b of $('k-modus').children) b.setAttribute('aria-pressed', b.dataset.modus == modus);
-  const tipp = modus == 'zeichnen' ? (k.punkte.length < 3 ? 'Tippe die Ecken des Feldes der Reihe nach an.' : 'Alle Ecken gesetzt? Dann auf „Fläche fertig“ tippen.') : modus == 'zufahrt' ? 'Tippe auf die Stelle, an der man auf das Feld fährt.' :
+  const tipp = modus == 'zeichnen' ? (k.punkte.length < 3 ? 'Tippe die Ecken des Feldes der Reihe nach an.' : 'Alle Ecken gesetzt? Dann auf „Fläche fertig“ tippen.') : modus == 'zufahrt' ? k.zu.length ? 'Weitere Zufahrt antippen. Eine gesetzte antippen, um sie zu entfernen.' : 'Tippe auf die Stelle, an der man auf das Feld fährt. Mehrere sind möglich.' :
     stand == 'weit' ? 'Zoome näher heran, dann erscheinen die Feldgrenzen.' : stand == 'laedt' ? 'Feldgrenzen werden geladen.' : stand == 'fehler' ? 'Die Feldgrenzen laden gerade nicht. Versuche es in einer Minute noch einmal oder zeichne selbst.' : n ? 'Weitere Felder antippen oder ein gewähltes wieder abwählen.' : 'Tippe auf das Feld.';
   const art = n == 1 ? K.arten.get(k.wahl[0]) : '';
-  $('k-text').innerHTML = `<b>${n ? esc([n > 1 ? n + ' Flächen' : '', nf(haG(k.wahl)) + ' ha', art].filter(Boolean).join(', ')) : 'Noch kein Feld gewählt'}${k.zu ? ', Zufahrt gesetzt' : ''}</b><br>${esc(sagt || tipp)}`;
-  $('k-foot').innerHTML = modus == 'zeichnen' ? `<button type="button" class="main" data-k="fertig"${k.punkte.length < 3 ? ' disabled' : ''}>Fläche fertig</button><button type="button" data-k="zurueck"${k.punkte.length ? '' : ' disabled'}>Punkt zurück</button>` : `<button type="button" class="main" data-k="ok">Übernehmen</button>${modus == 'zufahrt' && k.zu ? '<button type="button" data-k="ohne">Zufahrt entfernen</button>' : ''}`;
+  $('k-text').innerHTML = `<b>${n ? esc([n > 1 ? n + ' Flächen' : '', nf(haG(k.wahl)) + ' ha', art].filter(Boolean).join(', ')) : 'Noch kein Feld gewählt'}${k.zu.length ? ', ' + (k.zu.length > 1 ? k.zu.length + ' Zufahrten' : '1 Zufahrt') : ''}</b><br>${esc(sagt || tipp)}`;
+  $('k-foot').innerHTML = modus == 'zeichnen' ? `<button type="button" class="main" data-k="fertig"${k.punkte.length < 3 ? ' disabled' : ''}>Fläche fertig</button><button type="button" data-k="zurueck"${k.punkte.length ? '' : ' disabled'}>Punkt zurück</button>` : `<button type="button" class="main" data-k="ok">Übernehmen</button>${modus == 'zufahrt' && k.zu.length ? '<button type="button" data-k="ohne">Letzte entfernen</button>' : ''}`;
 }
 function karteTipp(c) {
   const { k } = K; K.sagt = '';
-  if (K.modus == 'zufahrt') k.zu = c; else if (K.modus == 'zeichnen') k.punkte.push(c);
+  if (K.modus == 'zufahrt') { const i = k.zuBei(c); i < 0 ? k.zu.push(c) : k.zu.splice(i, 1) } else if (K.modus == 'zeichnen') k.punkte.push(c);
   else {
     const i = k.wahl.findIndex(p => Karte.drin(p, c)), f = i < 0 && k.nah() && k.feldBei(c);
     if (i >= 0) k.wahl.splice(i, 1); else if (f) { k.wahl.push(f.p); K.arten.set(f.p, f.art) } else if (K.stand == 'da') K.sagt = 'Hier ist keine Feldgrenze hinterlegt. Tippe daneben oder zeichne das Feld selbst.';
@@ -552,7 +554,7 @@ function karteTipp(c) {
 $('k-modus').onclick = e => { const m = e.target.dataset.modus; if (!m) return; K.modus = m; K.sagt = ''; K.k.punkte = []; K.k.male(); karteText() };
 $('k-foot').onclick = e => {
   const a = e.target.dataset.k; if (!a) return; const { k } = K; K.sagt = '';
-  if (a == 'zurueck') k.punkte.pop(); if (a == 'ohne') k.zu = null;
+  if (a == 'zurueck') k.punkte.pop(); if (a == 'ohne') k.zu.pop();
   if (a == 'fertig') {
     if (Karte.kreuzt(k.punkte)) K.sagt = 'Die Linien kreuzen sich. Nimm den letzten Punkt zurück und tippe die Ecken der Reihe nach an.';
     else { const p = [k.punkte], m = Karte.mitte([p]); k.wahl = k.wahl.filter(w => !Karte.drin(w, m) && !Karte.drin(p, Karte.mitte([w]))); k.wahl.push(p); k.punkte = []; K.modus = 'feld' } /* a drawn part replaces the whole field below it */

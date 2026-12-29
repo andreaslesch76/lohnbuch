@@ -51,7 +51,7 @@ window.Karte = (() => {
     el.innerHTML = `<div class="k-pane"><div class="k-t"></div><svg></svg></div><p class="k-info" hidden></p>${o.fest ? '' : '<div class="k-zoom"><button type="button" data-z="1" aria-label="Näher heran">+</button><button type="button" data-z="-1" aria-label="Weiter weg">−</button></div><button type="button" class="k-eb"></button>'}<p class="k-q"></p>`;
     const q = s => el.querySelector(s), pane = q('.k-pane'), tp = q('.k-t'), svg = q('svg'), info = q('.k-info');
     let v = { x: wx(9.75), y: wy(54.2), z: 8 }, b = { ...v }, W = 0, H = 0, art = 'luft', passend = null, t, raf, weg = false;
-    const bilder = new Map(), k = { wahl: [], andere: [], punkte: [], zu: null, felder: false };
+    const bilder = new Map(), k = { wahl: [], andere: [], punkte: [], zu: [], felder: false };
     const P = ([bb, l]) => [(wx(l) - b.x) * S(b.z), (wy(bb) - b.y) * S(b.z)].map(n => n.toFixed(1)).join(' ');
     const ebene = () => art == 'luft' && v.z >= 12.5 ? 'luft' : 'karte';
 
@@ -79,7 +79,7 @@ window.Karte = (() => {
       if (k.andere.length) h += `<path class="k-andere" d="${k.andere.map(D).join('')}"/>`;
       if (k.wahl.length) h += `<path class="k-wahl" d="${k.wahl.map(D).join('')}"/>`;
       if (k.punkte.length) h += `<path class="k-linie" d="M${k.punkte.map(P).join('L')}${k.punkte.length > 2 ? 'Z' : ''}"/>` + k.punkte.map(c => { const [x, y] = P(c).split(' '); return `<circle class="k-punkt" cx="${x}" cy="${y}" r="7"/>` }).join('');
-      if (k.zu) h += `<g transform="translate(${P(k.zu)})"><path class="k-zu" d="M0 0C-4-10-14-15-14-26a14 14 0 1 1 28 0C14-15 4-10 0 0Z"/><circle cy="-26" r="5" fill="#fff"/></g>`;
+      h += k.zu.map((c, i) => `<g transform="translate(${P(c)})"><path class="k-zu" d="M0 0C-4-10-14-15-14-26a14 14 0 1 1 28 0C14-15 4-10 0 0Z"/>${k.zu.length > 1 ? `<text class="k-nr" y="-20">${i + 1}</text>` : '<circle cy="-26" r="5" fill="#fff"/>'}</g>`).join('');
       svg.innerHTML = h;
     }
     function holeFelder() {
@@ -122,6 +122,8 @@ window.Karte = (() => {
         if (!pkt.length) return; if (!W) { passend = [pkt, rand]; return } const x = pkt.map(c => wx(c[1])), y = pkt.map(c => wy(c[0])), x0 = Math.min(...x), x1 = Math.max(...x), y0 = Math.min(...y), y1 = Math.max(...y);
         v = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: Math.min(16.5, Math.log2(Math.min(W / 256 / Math.max(x1 - x0, 1e-9), H / 256 / Math.max(y1 - y0, 1e-9))) - rand) }; baue();
       },
+      /* index of the pin under the finger, -1 if none */
+      zuBei: c => k.zu.findLastIndex(p => { const x = (wx(c[1]) - wx(p[1])) * S(v.z), y = (wy(c[0]) - wy(p[0])) * S(v.z); return Math.abs(x) < 20 && y > -46 && y < 12 }),
       feldBei: c => [...felder.values()].find(f => drin(f.p, c)),
       weg() { weg = true; clearTimeout(t); ro.disconnect(); el.innerHTML = '' }
     });
