@@ -18,7 +18,8 @@ const SCHLAEGE = [
   ['k1', 'Mühlenfeld', 12.69, 'Am Südrand weicher Boden', [[54.1752,9.65322],[54.17522,9.65327],[54.17657,9.65114],[54.1768,9.64981],[54.17682,9.64982],[54.17769,9.64443],[54.17765,9.64441],[54.17592,9.6455],[54.17543,9.64666],[54.17366,9.65338],[54.17375,9.65454]], [[54.17765,9.64441],[54.17366,9.65338]]],
   ['k2', 'Am Deich', 5.54, '', [[54.19756,9.63976],[54.19746,9.64024],[54.19736,9.64104],[54.19732,9.64148],[54.19748,9.6414],[54.19764,9.6423],[54.1979,9.64357],[54.2,9.6421],[54.19971,9.64031],[54.19969,9.64032],[54.19849,9.63939],[54.19765,9.63911]], null],
   ['k3', 'Lange Wende', 3.22, '', [[54.20004,9.64753],[54.20069,9.64803],[54.20165,9.64528],[54.20059,9.64458],[54.19976,9.64396],[54.19963,9.64415],[54.19991,9.64595],[54.20002,9.6471]], null],
-  ['k3', 'Kirchenacker', 3.29, '', [[54.1951,9.63179],[54.19571,9.63279],[54.19774,9.62884],[54.19784,9.62872],[54.19749,9.62849],[54.19644,9.62947],[54.19485,9.63091]], null]
+  ['k3', 'Kirchenacker', 3.29, '', [[54.1951,9.63179],[54.19571,9.63279],[54.19774,9.62884],[54.19784,9.62872],[54.19749,9.62849],[54.19644,9.62947],[54.19485,9.63091]], null],
+  ['k4', 'Hauskoppel', 5, '', [[54.189,9.645],[54.189,9.64884],[54.1908,9.64884],[54.1908,9.645]], null]
 ];
 function beispiel(h) {
   const S = { stamm: {}, einsaetze: {}, notizen: {}, auftraege: {}, mitglieder: { 'test-ma2': { user_id: 'test-ma2', name: 'Test Aushilfe', rolle: 'ma', aktiv: true } } };
@@ -70,12 +71,16 @@ function beispiel(h) {
   ]) e('test-' + wer, ab(m, d), von, bis, pause, daten(k, a, schlag, ha), abg ? { abg: tag(ab(m + 1, 5)) } : {});
   /* trailer of the partnership */
   e('test-ma', -4, '10:00', '15:00', 0, daten('k1', 'a5', 'Mühlenfeld', null)); e('test-ma2', -6, '09:00', '12:30', 0, daten('k2', 'a5', 'Am Deich', null));
+  /* spraying on the own fields: one complete record with two products, one without details. Products and numbers are invented */
+  st('k4', 'kunde', { name: 'Eigener Hof Muster', ort: '', tel: '', eigen: true }); st('a6', 'arbeit', { name: 'Spritzen', fzId: 'f3', geId: 'g11' });
+  e('test-chef', -9, '18:00', '19:15', 0, daten('k4', 'a6', 'Hauskoppel', 5), { data: { psm: { zeit: new Date(tag(-9) + 'T19:20').toISOString(), an: { vor: 'Test', nach: 'Chef' }, kultur: { name: 'Winterweichweizen', eppo: 'TRZAW', von: '21', bis: '23' }, jahr: String(+tag(-9).slice(0, 4) + (+tag(-9).slice(5, 7) >= 8 ? 1 : 0)), ort: { b: 54.1899, l: 9.64692, ha: 5 }, mittel: [{ id: '3f1c2a4e-5b6d-4c7e-8f90-a1b2c3d4e5f6', name: 'Testmittel A', nr: '000000-01', menge: 1.5, einheit: 'l/ha' }, { id: '7a8b9c0d-1e2f-4a3b-9c4d-5e6f7a8b9c0d', name: 'Testmittel B', nr: '000000-02', menge: 200, einheit: 'g/ha' }] } } });
+  e('test-ma', -2, '17:00', '18:00', 0, daten('k4', 'a6', 'Hauskoppel', 5));
   auf('p-t1', 'test-ma', 0, '08:00', daten('k1', 'a2', 'Mühlenfeld', 12.69), 'Zufahrt von Norden'); auf('p-t2', 'test-ma', 0, '13:00', daten('k2', 'a1', 'Am Deich', 5.54)); auf('p-t3', 'test-ma', 1, '', daten('k3', 'a3', 'Kirchenacker', 3.29)); auf('p-t4', 'test-chef', 0, '10:00', daten('k3', 'a4', '', null));
   S.notizen['n-t1'] = { id: 'n-t1', user_id: 'test-ma', text: 'Messer am Schneidwerk wechseln', erledigt: false, deleted: false, ts: Date.now() };
   return S;
 }
 /* new samples of a later test version are added to existing test data once */
-const STAND = '11', da = lies(DK, null); /* always the first farm, the second one needs its partnership */
+const STAND = '12', da = lies(DK, null); /* always the first farm, the second one needs its partnership */
 if (!lies(DK + '2', null)) merke(DK + '2', beispiel('2')); if (da?.stamm['gbr-t1']?.data?.hoefe == 'Eigener Hof, Hof Beispiel, Gut Probe') da.stamm['gbr-t1'].data.hoefe = 'Lohnbetrieb Muster, Lohnbetrieb Nachbar';
 if (!da) merke(DK, beispiel()); else if (localStorage.getItem('lohnbuch-test-stand') != STAND) { const b = beispiel(); da.stamm = { ...b.stamm, ...da.stamm }; if (da.stamm.k1.data.ort == 'Musterweg 1, Musterdorf') da.stamm.k1.data.ort = b.stamm.k1.data.ort; da.einsaetze = { ...b.einsaetze, ...da.einsaetze }; for (const id of ['f1', 'f2']) if (da.stamm[id].data && !da.stamm[id].data.wart) da.stamm[id].data = { ...b.stamm[id].data, ...da.stamm[id].data }; for (const [id, r] of Object.entries(b.stamm)) if (r.data.gbr === '' && da.stamm[id].data && da.stamm[id].data.gbr == null) da.stamm[id].data.gbr = ''; merke(DK, da) }
 try { localStorage.setItem('lohnbuch-test-stand', STAND) } catch {}

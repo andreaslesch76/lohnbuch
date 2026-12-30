@@ -1,8 +1,10 @@
 /* Was gerade geprüft werden soll. Bei jeder neuen Testfassung anpassen: Fassung hochzählen, Punkte austauschen. */
 window.PRUEFEN = {
-  fassung: 'Test 28',
+  fassung: 'Test 29',
   text: 'Neu ist ein zweiter Testbetrieb mit eigener Chef- und Mitarbeiter-App. Beide teilen sich nur die GbR-Maschinen. Dazu in der Chef-App: Besitzer je Maschine (eigener Hof oder GbR), getrennte Abrechnung mit der GbR, Datensicherung, Auswertung je Maschine, Wartung und Warnung bei doppelter Planung. In beiden Apps: Füllhilfe.',
   punkte: [
+    { id: 't29-psm', titel: 'Pflanzenschutz auf eigenen Feldern', wie: 'Chef-App, Betrieb 1: Unter Betrieb „Pflanzenschutz“ öffnen. Ein Eintrag ist vollständig, bei einem fehlen die Angaben. Den zweiten antippen, Kultur und Mittel eintragen und speichern. Am PC danach „Datei für die Behörde“ und „PDF zum Nachsehen“ antippen.' },
+    { id: 't29-hof', titel: 'Eigener Hof', wie: 'Unter Betrieb, Kunden ist „Eigener Hof Muster“ als eigener Hof angehakt. Seine Arbeiten stehen unter Stunden, aber nicht unter Abrechnen.' },
     { id: 't27-nachtrag', titel: 'Maschinen beim Nachtragen', wie: 'In Betrieb 2 (Chef-App) unter Erfassen „Nachtragen“ und als Arbeit „Getreide abfahren“ wählen: Fahrzeug und Anhänger stehen gleich da. Kunde und Zeiten eintragen und speichern. In Betrieb 1 am PC steht die Nutzung danach unter Abrechnen ganz unten beim Nachbarbetrieb, mit dem Kundennamen.' },
     { id: 't26-hof2', titel: 'Zweiter Betrieb', wie: 'Unter „Prüfen“ auf „Zu Betrieb 2 wechseln“ tippen, die Kopfzeile wird blaugrün. Dort stehen andere Mitarbeiter, Kunden und eigene Maschinen. Die Spritze und der Anhänger der „Muster GbR“ sind in beiden Betrieben da, ändern kann sie nur Betrieb 1.' },
     { id: 't26-gbr', titel: 'GbR-Abrechnung über beide Betriebe', wie: 'Am PC in Betrieb 1 unter Abrechnen ganz unten „Muster GbR, Lohnbetrieb Nachbar“ öffnen und als abgerechnet markieren. Betrieb 1 sieht als Geschäftsführer auch die Kunden des Nachbarn, aber nicht Fahrer und Schlag. In PDF und Bericht stehen diese Kunden nicht. Dann zu Betrieb 2 wechseln: Dort ist die Nutzung jetzt rot und lässt sich nur ansehen, die Kunden von Betrieb 1 sind nicht zu sehen.' },

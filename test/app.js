@@ -251,6 +251,90 @@ const feld = o => { if (!o?.schlag) return; const r = X.S.stamm[o.schlagId], i =
 const zuf = s => !s?.zu?.length ? [] : Array.isArray(s.zu[0]) ? s.zu : [s.zu];
 const hatKarte = s => !!s && (s.g?.length > 0 || zuf(s).length > 0);
 const hinA = s => { const l = zuf(s), m = !l.length && Karte.mitte(s.g || []); return (m ? [m] : l).map((z, i) => `<a class="knopf" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&amp;destination=${+z[0]},${+z[1]}">${l.length > 1 ? 'Zur Zufahrt ' + (i + 1) : 'Hinfahren'}</a>`).join('') };
+/* ---------- Pflanzenschutz ----------
+   Record of spraying, kept with the job (einsatz.data.psm). The file for the authority follows the JSON standard of the Julius Kühn-Institut, version 1.0.0:
+   https://dipage.julius-kuehn.de/de/downloads  One record per product and field. Crop names and EPPO codes from the crop list of the BVL, January 2026 */
+const KULTUREN = Object.entries({ TRZAW: 'Winterweichweizen', TRZAS: 'Sommerweichweizen', TRZSP: 'Dinkel', TRZDU: 'Hartweizen', HORVW: 'Wintergerste', HORVS: 'Sommergerste', SECCW: 'Winterroggen', TTLWI: 'Wintertriticale', AVESA: 'Sommerhafer', AVESW: 'Winterhafer', BRSNW: 'Winterraps', BRSNS: 'Sommerraps', ZEAMX: 'Mais', VICFM: 'Ackerbohne', PIBSA: 'Futtererbse', GLXMA: 'Sojabohne', LUPAN: 'Blaue Lupine', SOLTU: 'Kartoffel', BEAVA: 'Zuckerrübe', BEAVC: 'Futterrübe', BRSOL: 'Weißkohl', BRSOR: 'Rotkohl', DAUCS: 'Möhre', ALLCE: 'Speisezwiebel', NNNFW: 'Wiesen, Weiden', NNKGS: 'Kleegras', NNNLK: 'Klee-Arten', MEDSA: 'Luzerne', LOLPE: 'Deutsches Weidelgras', LOLMU: 'Welsches Weidelgras', PHCTA: 'Phacelia', SINAL: 'Senf', RAPSO: 'Oelrettich', HELAN: 'Sonnenblume', LIUUT: 'Lein', YSTEG: 'Getreidestoppel', YSTBN: 'Rapsstoppel', YSTZE: 'Maisstoppel', YSTIL: 'Stilllegungsflächen' });
+const WINTER = ['TRZAW', 'TRZSP', 'HORVW', 'SECCW', 'TTLWI', 'AVESW', 'BRSNW'], EINHEIT = ['l/ha', 'ml/ha', 'kg/ha', 'g/ha'];
+const eigen = j => !!X.S.stamm[j.kundeId]?.data?.eigen, spritzt = n => /spritz|pflanzenschutz/i.test(n || '');
+const abrJobs = () => done().filter(j => !eigen(j)); /* work for the own farm is never billed */
+/* year of the harvest: winter crops sown in autumn belong to the next year */
+const ernte = (eppo, d) => d ? String(+d.slice(0, 4) + (WINTER.includes(eppo) && +d.slice(5, 7) >= 8 ? 1 : 0)) : '';
+const psmOrt = j => { const s = feld(j), m = s?.g?.length && Karte.mitte(s.g); return m ? { b: m[0], l: m[1], ha: s.ha ?? null } : null };
+const ortVon = j => j.psm?.ort || psmOrt(j);
+function psmFehlt(j) {
+  const p = j.psm; if (!p) return ['alle Angaben zum Mittel'];
+  const m = p.mittel || [], wie = (l, t) => l.length ? [t + (m.length > 1 ? ' bei ' + l.map(x => x.name || 'Mittel').join(', ') : '')] : [];
+  return [...(p.kultur?.eppo && p.kultur.name ? [] : ['Kultur']), ...(m.length ? [] : ['Mittel']), ...wie(m.filter(x => !x.name), 'Name des Mittels'), ...wie(m.filter(x => !x.nr), 'Zulassungsnummer'), ...wie(m.filter(x => !(x.menge > 0)), 'Menge'),
+    ...(p.an?.vor && p.an.nach ? [] : ['Name des Anwenders']), ...(j.flaeche > 0 ? [] : ['Fläche']), ...(ortVon(j) ? [] : [j.schlag ? 'Schlag auf der Karte' : 'Schlag'])];
+}
+/* everything with a record, plus spraying on the own fields where it was forgotten */
+const psmJobs = () => done().filter(j => j.psm || eigen(j) && spritzt(j.arbeit));
+const psmMittel = () => { const r = new Map(); for (const j of done()) for (const m of j.psm?.mittel || []) if (m.name && !r.has(m.name.toLowerCase())) r.set(m.name.toLowerCase(), m); return [...r.values()] };
+const psmName = id => { const p = done().find(j => j.user_id == id && j.psm?.an?.nach)?.psm.an; if (p) return p; const t = wer(id).trim().split(/\s+/); return t.length > 1 ? { vor: t.slice(0, -1).join(' '), nach: t.at(-1) } : { vor: '', nach: t[0] } };
+const psmRow = (m = {}) => { const n = ++xn; return `<div class="two xr" data-id="${esc(m.id || '')}">${f('pm-' + n, 'Mittel', m.name, 'full class="m-name" list="ps-l" maxlength="120" placeholder="Name wie auf der Packung"')}${f('pn-' + n, 'Zulassungsnummer', m.nr, 'full class="m-nr" maxlength="30" autocapitalize="characters" placeholder="z. B. 012345-00"')}${f('pq-' + n, 'Menge je Hektar', show(m.menge), 'class="m-menge" inputmode="decimal" placeholder="z. B. 1,5"')}<label>Einheit<select class="m-ein" id="pe-${n}">${EINHEIT.map(e => `<option${e == m.einheit ? ' selected' : ''}>${e}</option>`).join('')}</select></label><button type="button" data-xweg>Entfernen</button></div>` };
+/* the crop last recorded on this field, only a suggestion */
+const psmKultur = (kid, schlag, datum) => done().find(j => j.psm?.kultur?.eppo && j.kundeId == kid && same(j.schlag, schlag) && j.datum <= datum && ernte(j.psm.kultur.eppo, datum) == j.psm.jahr && +new Date(datum) - new Date(j.datum) < 2e10)?.psm.kultur.eppo || '';
+function psmFeld(j) {
+  const p = j.psm || {}, k = p.kultur || {}, eppo = k.eppo || (j.schlag ? psmKultur(j.kundeId, j.schlag, j.datum) : ''), fest = KULTUREN.some(([c, n]) => c == eppo && (!k.name || n == k.name)), an = p.an || psmName(j.user_id), auf = !!j.psm || eigen(j) && spritzt(j.arbeit);
+  return `<label class="chk full"><input type="checkbox" id="j-psm"${auf ? ' checked' : ''}>Pflanzenschutzmittel ausgebracht</label><div class="full" id="ps-box"${auf ? '' : ' hidden'}><h3 style="margin:4px 0 6px">Pflanzenschutz</h3><p class="mute small" style="margin-bottom:12px">Fehlt noch etwas, speichere trotzdem und trag es bald nach. Als behandelt zählt die Fläche von oben.</p><div class="two">
+  <label class="full">Kultur<select id="ps-k"><option value="">Bitte wählen</option>${KULTUREN.map(([c, n]) => `<option value="${c}"${fest && c == eppo ? ' selected' : ''}>${n}</option>`).join('')}<option value="?"${eppo && !fest ? ' selected' : ''}>Andere Kultur</option></select></label>
+  <div class="two full" id="ps-frei"${eppo && !fest ? '' : ' hidden'}>${f('ps-kn', 'Name der Kultur', fest ? '' : k.name, 'maxlength="80"')}${f('ps-kc', 'EPPO-Code', fest ? '' : k.eppo, 'maxlength="5" autocapitalize="characters" placeholder="fünf Zeichen"')}</div>
+  ${f('ps-j', 'Erntejahr', p.jahr || ernte(eppo, j.datum), 'inputmode="numeric" maxlength="4"')}<span></span>${f('ps-v', 'BBCH von', k.von, 'inputmode="numeric" maxlength="2" placeholder="z. B. 31"')}${f('ps-b', 'BBCH bis', k.bis, 'inputmode="numeric" maxlength="2" placeholder="z. B. 32"')}</div>
+  <div id="ps-list" style="margin-top:14px">${(p.mittel?.length ? p.mittel : [{}]).map(psmRow).join('')}</div><datalist id="ps-l">${psmMittel().map(m => `<option value="${esc(m.name)}">`).join('')}</datalist><button type="button" data-psneu>+ Weiteres Mittel</button>
+  <div class="two" style="margin-top:14px">${f('ps-av', 'Anwender Vorname', an.vor, 'maxlength="60"')}${f('ps-an', 'Anwender Nachname', an.nach, 'maxlength="60"')}</div></div>`;
+}
+function psmLies(j) {
+  if (!$('j-psm')?.checked) return undefined;
+  const w = i => $(i).value.trim(), alt = j.psm || {}, k = w('ps-k'), von = w('ps-v'), bis = w('ps-b'), code = w('ps-kc').toUpperCase(), jahr = w('ps-j');
+  if (k == '?' && code && !/^[0-9A-Z]{5}$/.test(code)) throw Error('Der EPPO-Code hat fünf Zeichen, zum Beispiel ZEAMX für Mais.');
+  for (const x of [von, bis]) if (x && !/^\d{1,2}$/.test(x)) throw Error('BBCH: bitte eine Zahl von 0 bis 99 eingeben.');
+  if (von && bis && +bis < +von) throw Error('BBCH: Der zweite Wert ist kleiner als der erste.');
+  if (jahr && !/^20\d\d$/.test(jahr)) throw Error('Erntejahr: bitte vier Ziffern eingeben, zum Beispiel ' + day().slice(0, 4) + '.');
+  const mittel = [...$('ps-list').children].map(r => {
+    const q = c => r.querySelector('.m-' + c).value.trim(), menge = num(q('menge')), name = q('name');
+    if (Number.isNaN(menge) || menge === 0) throw Error((name || 'Mittel') + ': bitte die Menge je Hektar als Zahl eingeben, zum Beispiel 1,5.');
+    return name || q('nr') || menge ? { id: r.dataset.id || crypto.randomUUID(), name, nr: q('nr').toUpperCase(), menge, einheit: q('ein') } : null;
+  }).filter(Boolean);
+  const eppo = k == '?' ? code : k, zz = x => x && x.padStart(2, '0');
+  return { zeit: alt.zeit || new Date().toISOString(), an: { vor: w('ps-av'), nach: w('ps-an') }, kultur: { name: k == '?' ? w('ps-kn') : KULTUREN.find(([c]) => c == k)?.[1] || '', eppo, von: zz(von), bis: zz(bis) }, jahr: jahr || ernte(eppo, w('j-datum')), mittel };
+}
+/* keeps suggestions in step with the form until somebody changes them by hand */
+function psmForm(e) {
+  if (!$('j-psm')) return; const id = e.target.id, v = i => $(i).value;
+  if (id == 'j-psm') D.psHand = true;
+  else if (!D.psHand && !D.j.psm && ['j-arbeit', 'j-kunde'].includes(id)) { const kd = stamm('kunde').find(k => same(k.name, v('j-kunde'))); $('j-psm').checked = !!kd?.eigen && spritzt(sname(v('j-arbeit'))) }
+  $('ps-box').hidden = !$('j-psm').checked;
+  if (['j-schlag', 'j-kunde'].includes(id) && !v('ps-k') && v('j-schlag')) { const kd = stamm('kunde').find(k => same(k.name, v('j-kunde'))), c = kd && psmKultur(kd.id, v('j-schlag'), v('j-datum')); if (KULTUREN.some(x => x[0] == c)) $('ps-k').value = c }
+  $('ps-frei').hidden = v('ps-k') != '?';
+  if (id == 'ps-j') D.jaHand = true;
+  else if (!D.jaHand && !D.j.psm?.jahr && ['ps-k', 'ps-kc', 'j-datum', 'j-schlag', 'j-kunde'].includes(id)) $('ps-j').value = ernte(v('ps-k') == '?' ? v('ps-kc').toUpperCase() : v('ps-k'), v('j-datum'));
+  if (id == 'j-wer' && e.type == 'change') { const a = psmName(D.psWer || D.j.user_id), n = psmName(v('j-wer')); if (v('ps-av') == a.vor && v('ps-an') == a.nach) { $('ps-av').value = n.vor; $('ps-an').value = n.nach } D.psWer = v('j-wer') }
+  if (e.target.classList.contains('m-name')) { const m = psmMittel().find(m => same(m.name, e.target.value)), r = e.target.closest('.xr'); if (m && e.type == 'change') e.target.value = m.name; if (m && !r.querySelector('.m-nr').value) { r.querySelector('.m-nr').value = m.nr; r.querySelector('.m-ein').value = m.einheit } }
+}
+function psmDaten(j) {
+  const p = j.psm, o = ortVon(j), ha = n => ({ einheit_wert: n, einheit_kode: 'ha' }), k = p.kultur, name = String(j.schlag).slice(0, 50);
+  return p.mittel.map(m => ({
+    datensatz_id: m.id, datensatz_erstellung_zeitpunkt: p.zeit, datensatz_format_version: '1.0.0', anwender: [{ nachname: p.an.nach, vorname: p.an.vor }],
+    pflanzenschutzmittel: { handelsname: m.name, zulassungsnummer: m.nr }, aufwandmenge: { einheit_wert: m.menge, einheit_kode: m.einheit }, anwendung_zeitpunkt: { datum: j.datum, uhrzeit: hm(j.von) + ':00' },
+    kulturart: { name: k.name, eppo_code: k.eppo, ...(k.von || k.bis ? { bbch: { von: k.von || k.bis, bis: k.bis || k.von } } : {}) }, jahr: p.jahr, art_der_verwendung: { bereich: 'freiland', art: 'kulturland' },
+    behandeltes_objekt: { typ: 'behandelte_flaeche', groesse_einheit: ha(j.flaeche), beschreibung: name },
+    behandlungsort: [{ standort_kennung_art: 'standort_koordinaten', standort_kennung_wert: { breitengrad: o.b, laengengrad: o.l }, standort_groesse_art: 'flaeche', standort_groesse_einheit: ha(o.ha || j.flaeche), bezeichnung: name }]
+  }));
+}
+let psz = '';
+const psmL = () => psmJobs().filter(j => j.datum.startsWith(psz)), psmGut = () => psmL().filter(j => !psmFehlt(j).length).reverse();
+function psmListe() {
+  const alle = psmJobs(), js = [...new Set([day().slice(0, 4), ...alle.map(j => j.datum.slice(0, 4))])].sort().reverse(); if (!js.includes(psz)) psz = alle[0]?.datum.slice(0, 4) || js[0];
+  put($('ps-z'), js.map(y => `<option>${y}</option>`).join('')); $('ps-z').value = psz;
+  const l = psmL(), gut = psmGut().length, offen = l.length - gut, n = alle.filter(j => psmFehlt(j).length).length;
+  $('ps-n').textContent = n && !aufgeklappt.includes('ps') ? n + (n > 1 ? ' Einträge sind' : ' Eintrag ist') + ' unvollständig' : '';
+  put($('ps-e'), l.map(j => { const x = psmFehlt(j), p = j.psm; return `<button class="item" data-job="${esc(j.id)}"><b>${dDate(j.datum)}, ${esc(j.schlag || 'ohne Schlag')}</b><b class="r">${j.flaeche != null ? nf(j.flaeche) + ' ha' : ''}</b><span class="mute">${esc([p?.kultur?.name, ...(p?.mittel || []).map(m => m.name + (m.menge ? ' ' + show(m.menge) + ' ' + m.einheit : '')), eigen(j) ? '' : 'bei ' + kname(j)].filter(Boolean).join(', '))}</span><span class="r mute">${esc(wer(j.user_id))}</span>${x.length ? `<span class="miss full">Es fehlt: ${esc(x.join(', '))}</span>` : ''}</button>` }).join('') || '<p class="mute">In diesem Jahr ist noch nichts eingetragen. Setz beim Eintrag der Arbeit das Häkchen „Pflanzenschutzmittel ausgebracht“.</p>');
+  put($('ps-x'), !amPC() ? '<p class="mute small">Die Datei für die Behörde und die PDF gibt es in der Chef-App am PC.</p>' : gut ? `<div class="row go"><button class="main" data-psdatei>Datei für die Behörde</button><button data-pspdf>PDF zum Nachsehen</button></div>${offen ? `<p class="miss small" style="margin-top:10px">${offen > 1 ? offen + ' unvollständige Einträge sind' : 'Ein unvollständiger Eintrag ist'} nicht dabei.</p>` : ''}` : '');
+}
+const psmDatei = () => { const l = psmGut().flatMap(psmDaten); lade(JSON.stringify(l, null, 2), 'application/json', 'Pflanzenschutz ' + psz, 'json'); toast(l.length + (l.length > 1 ? ' Anwendungen' : ' Anwendung') + ' gespeichert') };
+const psmPdf = () => pdf('Pflanzenschutz ' + psz, psmGut().flatMap(j => j.psm.mittel.map(m => ({ j, m }))), null, [['Datum', 54, ({ j }) => dDate(j.datum)], ['Zeit', 34, ({ j }) => hm(j.von)], ['Schlag', 0, ({ j }) => j.schlag], ['Lage', 62, ({ j }) => { const o = ortVon(j); return o.b.toFixed(5) + ' ' + o.l.toFixed(5) }], ['ha', 40, ({ j }) => nf(j.flaeche), 1], ['Kultur', 0, ({ j }) => { const k = j.psm.kultur; return k.name + ' (' + k.eppo + ')' + (k.von || k.bis ? ', BBCH ' + [...new Set([k.von, k.bis].filter(Boolean))].join(' bis ') : '') }], ['Mittel', 0, ({ m }) => m.name], ['Zulassung', 66, ({ m }) => m.nr], ['Menge', 60, ({ m }) => show(m.menge) + ' ' + m.einheit, 1], ['Anwender', 0, ({ j }) => j.psm.an.vor + ' ' + j.psm.an.nach]], 'Nur vollständige Einträge. Diese PDF ist zum Nachsehen gedacht, für die Behörde ist die Datei aus der App bestimmt.');
+
 /* the field is a list only if the customer has Schläge, otherwise plain text as before */
 function schlagFeld(p) {
   const e = $(p + '-schlag'), k = $(p + '-kunde'); if (!e || !k) return;
@@ -291,6 +375,7 @@ const SEITEN = {
   <div class="block"><div class="head">${klapp('gl', 'Gemeinschaften (GbR)')}${X.gbrChef ? '<button data-gneu>Neue GbR</button>' : ''}</div><div id="gl" hidden></div></div>
   <div class="block"><div class="head">${klapp('al', 'Arbeiten')}<button data-neu="arbeit">Neue Arbeit</button></div><div id="al" hidden></div></div>
   <div class="block"><div class="head">${klapp('mw', 'Auswertung je Maschine')}</div><div id="mw" hidden><label>Zeitraum<select id="mw-z"></select></label><div id="mw-l" style="margin-top:14px"></div></div></div>
+  <div class="block"><div class="head">${klapp('ps', 'Pflanzenschutz')}</div><p class="mute" id="ps-n"></p><div id="ps" hidden><p class="mute" style="margin-bottom:12px">Aufzeichnung für deine eigenen Felder. Die App prüft nicht, ob ein Mittel für die Kultur zugelassen ist.</p><label>Jahr<select id="ps-z"></select></label><div id="ps-e" style="margin-top:14px"></div><div id="ps-x"></div></div></div>
   <div class="block"><h2>Datensicherung</h2><p id="si-am" style="margin:8px 0"></p><p class="mute" style="margin-bottom:12px">Die Datei enthält alle Stunden, Kunden, Maschinen und Namen. Bewahre sie so auf, dass kein Fremder darankommt, am besten zusätzlich auf einem USB-Stick.</p><div id="si-pc"><button class="main" data-sichern>Sicherung speichern</button><label style="margin-top:14px">Fehlendes aus einer Sicherung zurückholen<input id="i-sich" type="file" accept=".json,application/json"></label></div><p id="si-handy" class="mute">Speichern geht in der Chef-App am PC.</p></div>
   <div class="block"><h2>Betrieb</h2><div class="two" style="margin-top:12px"><label class="full">Name für PDF-Dateien<input id="c-firma" autocomplete="organization" placeholder="z. B. Lohnunternehmen Muster"></label><label class="full">Kunden, Maschinen und Arbeiten aus Datei einlesen<input id="i-start" type="file" accept=".json,application/json"></label></div></div>
   <div class="block" data-konto></div></div>`
@@ -439,12 +524,12 @@ function std() {
 }
 /* billing works month by month like the time book: nothing disappears, what is billed turns red */
 let amon = day().slice(0, 7);
-const abrL = k => done().filter(j => j.datum.startsWith(amon) && kkey(j) == k).reverse(), openL = k => abrL(k).filter(j => !j.abgerechnet);
+const abrL = k => abrJobs().filter(j => j.datum.startsWith(amon) && kkey(j) == k).reverse(), openL = k => abrL(k).filter(j => !j.abgerechnet);
 const rechL = k => { const o = openL(k); return o.length ? o : abrL(k) }; /* for the bill: what is still open, otherwise the whole month */
 const monat = (m, o = { month: 'long', year: 'numeric' }) => new Date(+m.slice(0, 4), +m.slice(5) - 1, 1).toLocaleDateString('de-DE', o);
 const offenM = l => sum(l.filter(j => !j.abgerechnet));
 function abr() {
-  const alle = done(), jahr = amon.slice(0, 4), l = alle.filter(j => j.datum.startsWith(amon)), ges = sum(l), off = offenM(l);
+  const alle = abrJobs(), jahr = amon.slice(0, 4), l = alle.filter(j => j.datum.startsWith(amon)), ges = sum(l), off = offenM(l);
   const g = gruppen(l, kkey).map(([k, l]) => ({ k, l, s: sum(l) })).sort((a, b) => b.s - a.s);
   if (wen && !g.some(x => x.k == wen) && !(amPC() && wen.startsWith('gbr:') && gbrs().some(x => x.id == gid(wen.slice(4))))) wen = null;
   const felder = Array.from({ length: 12 }, (_, i) => {
@@ -471,11 +556,12 @@ function aufstellung(w) {
 }
 const notizen = () => Object.values(X.S.notizen).filter(n => !n.deleted).sort((a, b) => b.ts - a.ts);
 function ueb() {
-  const r = running(), t = done().filter(j => j.datum == day()), n = notizen().filter(n => !n.erledigt);
+  const ps = psmJobs().filter(j => psmFehlt(j).length).length, r = running(), t = done().filter(j => j.datum == day()), n = notizen().filter(n => !n.erledigt);
   $('u-head').textContent = r.length ? (r.length > 1 ? r.length + ' Arbeiten laufen' : 'Eine Arbeit läuft') : 'Gerade läuft keine Arbeit';
   const w = stamm('maschine').filter(m => !X.gemein(m.id)).flatMap(faellig).filter(w => w.bald).sort((a, b) => a.rest - b.rest);
   put($('uebersicht'), (sichFaellig() ? `<div class="item"><b>Datensicherung ist fällig</b>${amPC() ? '<button data-sichern>Jetzt sichern</button>' : '<span></span>'}<span class="mute full">${letzteS() ? 'Letzte Sicherung am ' + dDate(letzteS()) : 'Es gibt noch keine Sicherung'}${amPC() ? '' : '. Bitte am PC speichern'}</span></div>` : '') + r.map(j => `<button class="item" data-job="${esc(j.id)}"><b>${esc(wer(j.user_id))}</b><b class="r">${j.pauseSeit ? 'Pause' : 'seit ' + hm(j.von)}</b><span class="mute">${esc([tut(j), j.schlag, mtxt(j)].filter(Boolean).join(', '))}</span><span class="r mute">${j.datum != day() ? 'vom ' + dDate(j.datum) : ''}</span></button>`).join('') +
     `<h3>Heute fertig: ${md(sum(t))} h</h3>` + (gruppen(t, j => j.user_id).map(([u, x]) => `<button class="item" data-heute="${esc(u)}"><b>${esc(wer(u))}</b><b class="r">${md(sum(x))} h</b><span class="mute">${esc([...new Set(x.map(kname))].join(', '))}</span></button>`).join('') || '<p class="mute">Heute ist noch nichts eingetragen.</p>') +
+    (ps ? `<h3>Pflanzenschutz</h3><button class="item" data-psauf><b>${ps > 1 ? ps + ' Einträge sind' : 'Ein Eintrag ist'} unvollständig</b><span class="r mute">Ansehen</span></button>` : '') +
     (w.length ? '<h3>Wartung</h3>' + w.map(w => `<div class="item"><b>${esc(w.m.name)}: ${esc(w.was)}</b><button data-wfertig="${esc(w.m.id)}" data-wi="${w.i}">Erledigt</button><span class="${w.rest <= 0 ? 'miss' : 'mute'}">${w.text}</span></div>`).join('') : '') +
     `<h3>Offene Notizen</h3>` + (n.map(n => `<div class="item"><b class="txt">${esc(n.text)}</b><button data-erl="${esc(n.id)}">Erledigt</button><span class="mute">${esc(wer(n.user_id))}, ${new Date(n.ts).toLocaleDateString('de-DE')}</span></div>`).join('') || '<p class="mute">Keine offenen Notizen.</p>'));
 }
@@ -502,7 +588,7 @@ function betr() {
   const lei = leistung(fertig.filter(j => j.datum.startsWith(mwz)));
   put($('mw-l'), lei.map(e => `<div class="item"><b>${esc(e.name)}</b><b class="r">${md(e.min)} h</b><span class="mute">${[X.S.stamm[e.id] ? esc(besitz(X.S.stamm[e.id].data)) : '', e.jobs.size + (e.jobs.size == 1 ? ' Einsatz' : ' Einsätze')].filter(Boolean).join(', ')}</span><span class="r mute">${e.ha ? nf(e.ha) + ' ha' : ''}</span></div>`).join('') || '<p class="mute">In diesem Zeitraum ist nichts erfasst.</p>');
   $('si-am').textContent = letzteS() ? 'Letzte Sicherung: ' + dDate(letzteS()) : 'Es gibt noch keine Sicherung.'; $('si-pc').hidden = !amPC(); $('si-handy').hidden = amPC();
-  const zahl = { mw: lei.length, tl: team().length, kl: stamm('kunde').length, sl: stamm('schlag').length, ml: stamm('maschine').length, gl: gbrs().length, al: stamm('arbeit').length };
+  psmListe(); const zahl = { ps: psmL().length, mw: lei.length, tl: team().length, kl: stamm('kunde').length, sl: stamm('schlag').length, ml: stamm('maschine').length, gl: gbrs().length, al: stamm('arbeit').length };
   for (const b of document.querySelectorAll('[data-klapp]')) { const id = b.dataset.klapp, auf = aufgeklappt.includes(id); b.setAttribute('aria-expanded', auf); b.querySelector('.zahl').textContent = zahl[id]; $(id).hidden = !auf }
   const z = (r, unter, rechts = 'Ändern') => `<button class="item" data-st="${esc(r.id)}"><b>${esc(r.name)}</b><span class="r mute">${rechts}</span><span class="mute">${esc(unter)}</span></button>`;
   put($('tl'), team().map(m => `<button class="item" data-ma="${esc(m.user_id)}"><b>${esc(m.name)}</b><span class="r ${m.aktiv ? 'mute' : 'miss'}">${m.aktiv ? 'Ändern' : 'Gesperrt'}</span><span class="mute">${m.rolle == 'chef' ? 'Chef' : 'Mitarbeiter'}</span></button>`).join('') +
@@ -511,7 +597,7 @@ function betr() {
   /* what needs the boss stays visible while the list is closed */
   $('tl-n').textContent = einl.length && !aufgeklappt.includes('tl') ? einl.length + ' eingeladen, noch nicht angemeldet' : '';
   $('kl-n').textContent = fremd.length && !aufgeklappt.includes('kl') ? fremd.length + ' von Mitarbeitern eingetragen, noch nicht übernommen' : '';
-  put($('kl'), fremd.map(n => `<div class="item"><b>${esc(n)}</b><button data-uek="${esc(n)}">Übernehmen</button><span class="mute">Von einem Mitarbeiter eingetragen</span></div>`).join('') + (stamm('kunde').map(k => z(k, [k.ort, k.tel].filter(Boolean).join(', '))).join('') || '<p class="mute">Noch keine Kunden angelegt.</p>'));
+  put($('kl'), fremd.map(n => `<div class="item"><b>${esc(n)}</b><button data-uek="${esc(n)}">Übernehmen</button><span class="mute">Von einem Mitarbeiter eingetragen</span></div>`).join('') + (stamm('kunde').map(k => z(k, [k.eigen ? 'Eigener Hof' : '', k.ort, k.tel].filter(Boolean).join(', '))).join('') || '<p class="mute">Noch keine Kunden angelegt.</p>'));
   put($('sl'), gruppen(stamm('schlag').map(s => ({ ...s, k: sname(s.kundeId) || 'Ohne Kunde' })).sort((a, b) => a.k.localeCompare(b.k, 'de')), s => s.k).map(([k, l]) => `<p class="day">${esc(k)}</p>` + l.map(s => z(s, [s.ha != null ? nf(s.ha) + ' ha' : '', hatKarte(s) ? '' : 'noch ohne Karte', s.notiz].filter(Boolean).join(', '))).join('')).join('') || '<p class="mute">Noch keine Schläge angelegt. Du kannst sie auf dem Luftbild antippen, die Fläche rechnet die App aus.</p>');
   put($('ml'), [['f', 'Fahrzeuge'], ['g', 'Geräte']].map(([a, t]) => `<p class="day">${t}</p>` + (stamm('maschine').filter(m => m.typ == a).map(m => { const w = faellig(m)[0]; return z(m, [besitz(m), m.zts && m.zst ? 'Zähler etwa ' + std0(zaehler(m)) : '', w ? w.was + ' ' + w.text : ''].filter(Boolean).join(', '), X.gemein(m.id) ? 'Ansehen' : 'Ändern') }).join('') || '<p class="mute">Noch nichts angelegt.</p>')).join(''));
   put($('gl'), gbrs().map(g => `<button class="item" data-gst="${esc(g.id)}"><b>${esc(g.name)}</b><span class="r mute">${X.gemein(g.id) ? 'Ansehen' : 'Ändern'}</span><span class="mute">${esc([g.hoefe, gbrM(g.id).length == 1 ? '1 Maschine' : gbrM(g.id).length + ' Maschinen'].filter(Boolean).join(', '))}</span></button>`).join('') || '<p class="mute">Noch keine GbR angelegt. Gehört eine Maschine mehreren Höfen zusammen, legst du die GbR hier an und wählst sie dann bei der Maschine aus.</p>');
@@ -575,7 +661,9 @@ $('login').addEventListener('submit', async e => {
 /* ---------- Was ist neu ----------
    Newest first. nr = number in sw.js, nur: 'chef' or 'ma' for lines of one app. Shown once after an update, later under "Was ist neu?" */
 const NEUES = [
-  { nr: 11, datum: '2026-12-29', punkte: [
+  { nr: 11, datum: '2026-12-30', punkte: [
+    { t: 'Pflanzenschutz', x: 'Beim Eintrag einer Arbeit hältst du mit einem Häkchen fest, welches Mittel auf welchem Schlag ausgebracht wurde.' + (CHEF ? ' Alle Einträge stehen unter Betrieb bei „Pflanzenschutz“, am PC auch als Datei für die Behörde.' : '') },
+    { t: 'Eigener Hof', x: 'Beim Kunden gibt es das Häkchen „Das ist der eigene Hof“. Diese Arbeiten erscheinen dann nicht mehr unter Abrechnen.', nur: 'chef' },
     { t: 'Füllhilfe', x: 'Unter Erfassen rechnet die Füllhilfe aus Fläche, Menge je Hektar und Fassgröße aus, wie viele Füllungen du brauchst und was in die letzte kommt.' },
     { t: 'Maschinen beim Nachtragen', x: 'Wählst du beim Nachtragen eine Arbeit, trägt die App das übliche Fahrzeug und Gerät gleich mit ein.' },
     { t: 'Wem gehört die Maschine?', x: 'Bei jeder Maschine wählst du unter „Gehört“ den eigenen Hof oder eine GbR. Die GbR mit ihren Höfen legst du unter Betrieb an.', nur: 'chef' },
@@ -653,7 +741,7 @@ function openJob(id, o = {}) {
   ${f('j-bis', j.laeuft ? 'Ende (leer = läuft noch)' : 'Ende', j.bis == null ? '' : hm(j.bis), 'type="time"')}${j.pauseSeit ? '' : f('j-pause', 'Pause in Minuten', Math.round((j.pauseMs || 0) / 6e4) || '', 'inputmode="numeric"')}<p class="calc full" id="j-calc"></p>
   <label class="full">Arbeit<select id="j-arbeit">${ws.map(w => `<option value="${esc(w.id)}"${w.id == (j.arbeitId || '') ? ' selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label>${f('j-kunde', 'Kunde', j.kundeId ? kname(j) : j.kunde, 'full ' + pickA('kunde'))}
   ${f('j-schlag', 'Schlag', j.schlag)}${f('j-ha', 'Fläche in ha', show(j.flaeche), 'inputmode="decimal"')}${msel('j-fz', 'Fahrzeug', 'f', j.fzId, j.fahrzeug)}${msel('j-ge', 'Gerät', 'g', j.geId, j.geraet)}
-  ${xfeld(j.extra, true)}${j.auftragId && !j.laeuft ? `<label class="chk full"><input type="checkbox" id="j-weiter"${j.weiter ? ' checked' : ''}>Noch nicht fertig, ich führe den Auftrag später weiter</label>` : ''}<label class="full">Notiz<textarea id="j-notiz" rows="2">${esc(j.notiz)}</textarea></label>${amPC() && !j.laeuft && !o.j ? `<label class="chk full"><input type="checkbox" id="j-abg"${j.abgerechnet ? ' checked' : ''}>Abgerechnet</label>` : ''}</div>` + foot(!o.j, o.prev ? '<button type="button" data-resume>Doch weiterarbeiten</button>' : ''));
+  ${xfeld(j.extra, true)}${psmFeld(j)}${j.auftragId && !j.laeuft ? `<label class="chk full"><input type="checkbox" id="j-weiter"${j.weiter ? ' checked' : ''}>Noch nicht fertig, ich führe den Auftrag später weiter</label>` : ''}<label class="full">Notiz<textarea id="j-notiz" rows="2">${esc(j.notiz)}</textarea></label>${amPC() && !j.laeuft && !o.j ? `<label class="chk full"><input type="checkbox" id="j-abg"${j.abgerechnet ? ' checked' : ''}>Abgerechnet</label>` : ''}</div>` + foot(!o.j, o.prev ? '<button type="button" data-resume>Doch weiterarbeiten</button>' : ''));
 }
 function openPlan(id) {
   const p = id ? plaene().find(p => p.id == id) : { user_id: X.S.mitglieder[pwer]?.aktiv ? pwer : X.id, datum: pday < day() ? day() : pday }; if (!p) return;
@@ -709,7 +797,7 @@ function openSt(art, id, wahl, typ = 'f') {
   if (id && X.gemein(id)) return nurSehen(sname(id), ['Gehört: ' + besitz(X.S.stamm[id].data)]);
   const r = id ? X.S.stamm[id].data : {}, neu = { kunde: 'Neuer Kunde', maschine: 'Neue Maschine', arbeit: 'Neue Arbeit', schlag: 'Neuer Schlag' }[art];
   open({ kind: 'st', art, id: id || (art == 'schlag' ? 'sl' : art[0]) + '-' + uid(), wahl, geo: { g: r.g || [], zu: zuf(r) } }, `<h2>${id ? ART[art] + ' ändern' : neu}</h2><div class="two">${f('x-name', 'Name', r.name, 'full')}` + {
-    kunde: f('x-ort', 'Anschrift', r.ort, 'full') + f('x-tel', 'Telefon', r.tel, 'full type="tel"') + (r.ort ? `<p class="full">${mapA(r.ort, 'Anschrift in Google Maps öffnen')}</p>` : ''),
+    kunde: f('x-ort', 'Anschrift', r.ort, 'full') + f('x-tel', 'Telefon', r.tel, 'full type="tel"') + (r.ort ? `<p class="full">${mapA(r.ort, 'Anschrift in Google Maps öffnen')}</p>` : '') + `<label class="chk full"><input type="checkbox" id="x-eigen"${r.eigen ? ' checked' : ''}>Das ist der eigene Hof</label><p class="mute small full">Arbeiten für den eigenen Hof erscheinen nicht unter Abrechnen.</p>`,
     maschine: `<label class="full">Art<select id="x-typ"><option value="f">Fahrzeug (fährt selbst)</option><option value="g"${(r.typ || typ) == 'g' ? ' selected' : ''}>Gerät (wird angebaut)</option></select></label>` + besitzFeld(r) + wartFeld({ ...r, id }),
     arbeit: msel('x-fz', 'Übliches Fahrzeug', 'f', id ? r.fzId : wahl ? fz : '') + msel('x-ge', 'Übliches Gerät', 'g', id ? r.geId : wahl ? ge : '')
     , schlag: f('x-kunde', 'Kunde', r.kundeId ? sname(r.kundeId) : wahl ? $('s-kunde').value : '', 'full ' + pickA('kunde') + ' placeholder="Kunden wählen oder neu eintragen"') +
@@ -794,9 +882,11 @@ $('form').addEventListener('submit', async e => {
   const v = vals(), { kind, id, art } = D, say = t => { $('d-err').textContent = t; $('d-err').scrollIntoView({ block: 'center' }) };
   try {
     if (kind == 'job') {
-      const n = readJob(), k = v['j-kunde'].trim();
+      const n = readJob(), k = v['j-kunde'].trim(), ps = psmLies(D.j);
       if (!(n.kundeId && same(k, kname(n)))) { n.kundeId = kundeId(k); n.kunde = k }
       if (!(n.schlagId && n.schlag == D.j.schlag && n.kundeId == D.j.kundeId)) n.schlagId = sfind(n.kundeId, n.schlag);
+      /* the place is kept with the record, it must not change when the field is changed or deleted later */
+      delete n.psm; if (ps) { const ort = psmOrt(n) || (same(n.schlag, D.j.schlag) && n.kundeId == D.j.kundeId ? D.j.psm?.ort : null); n.psm = { ...ps, ...(ort ? { ort } : {}) } }
       saveJob(id, n); if (!n.laeuft) mon = n.datum.slice(0, 7);
       if (D.neu) startLeer();
     }
@@ -811,7 +901,7 @@ $('form').addEventListener('submit', async e => {
       if (gbr == '?') throw Error('Bitte wählen, wem die Maschine gehört.');
       if (gbr == 'neu') { const g = gbrDaten(v['x-gname'].trim(), v['x-ghoefe'].trim()); gbr = 'gbr-' + uid(); X.setze('stamm', gbr, { art: 'firma', deleted: false, data: g }) }
       if (tab == 'betr') klappe({ kunde: 'kl', schlag: 'sl', maschine: 'ml', arbeit: 'al' }[art], true); /* show what was just saved */
-      X.setze('stamm', id, { art, deleted: false, data: art == 'kunde' ? { name, ort: v['x-ort'].trim(), tel: v['x-tel'].trim() } : art == 'maschine' ? { ...X.S.stamm[id]?.data, name, typ: v['x-typ'], gbr, ...wart } : art == 'schlag' ? { name, kundeId: kundeId(sk), ha: sh, notiz: v['x-notiz'].trim(), ...D.geo } : { name, fzId: v['x-fz'], geId: v['x-ge'] } });
+      X.setze('stamm', id, { art, deleted: false, data: art == 'kunde' ? { name, ort: v['x-ort'].trim(), tel: v['x-tel'].trim(), eigen: v['x-eigen'] } : art == 'maschine' ? { ...X.S.stamm[id]?.data, name, typ: v['x-typ'], gbr, ...wart } : art == 'schlag' ? { name, kundeId: kundeId(sk), ha: sh, notiz: v['x-notiz'].trim(), ...D.geo } : { name, fzId: v['x-fz'], geId: v['x-ge'] } });
       if (D.wahl) { if (art == 'kunde') $('s-kunde').value = name; if (art == 'schlag') { $('s-kunde').value = sk; $('s-schlag').value = name; $('s-ha').value = show(sh) } if (art == 'arbeit') pick(id); if (art == 'maschine') v['x-typ'] == 'f' ? fz = id : ge = id; render() }
     }
     if (kind == 'gbr') { X.setze('stamm', id, { art: 'firma', deleted: false, data: gbrDaten(v['x-gname'].trim(), v['x-ghoefe'].trim(), id) }); klappe('gl', true); render() }
@@ -830,11 +920,13 @@ $('form').addEventListener('change', e => {
   const alt = X.S.stamm[D.arb ?? (D.j || D.p)?.arbeitId]?.data || {}, neu = X.S.stamm[e.target.value]?.data || {}; D.arb = e.target.value;
   for (const [feld, k] of [['fz', 'fzId'], ['ge', 'geId']]) { const s = $(a + '-' + feld), w = neu[k] || ''; if ((!s.value || s.value == alt[k]) && [...s.options].some(x => x.value == w)) s.value = w }
 });
+for (const a of ['input', 'change']) $('form').addEventListener(a, psmForm);
 $('form').addEventListener('change', e => { if (e.target.id == 'x-gbr') { $('x-gneu').hidden = e.target.value != 'neu'; if (e.target.value == 'neu') $('x-gname').focus() } if (e.target.className == 'w-art') { const r = e.target.closest('.xr'), m = e.target.value == 'm'; r.querySelector('.w-bei').parentElement.hidden = m; r.querySelector('.w-am').parentElement.hidden = !m } });
 $('form').addEventListener('input', e => { if (D?.warn) { D.warn = ''; $('form').querySelector('[type=submit]').textContent = 'Speichern'; $('d-err').textContent = '' } if (/^[ja]-arbeit$/.test(e.target.id)) { const w = X.S.stamm[e.target.value]?.data, a = e.target.id[0]; if (w) { $(a + '-fz').value = live(w.fzId, 'maschine'); $(a + '-ge').value = live(w.geId, 'maschine') } } calc(); schlagFeld('j'); schlagFeld('a') });
 $('form').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if ('close' in d) $('dlg').close(); if ('feldwahl' in d) karteWaehlen();
+  if ('psneu' in d) { $('ps-list').insertAdjacentHTML('beforeend', psmRow()); $('ps-list').lastElementChild.querySelector('input').focus() }
   if ('wneu' in d) { $('w-list').insertAdjacentHTML('beforeend', wrow()); $('w-list').lastElementChild.querySelector('input').focus() }
   if ('xneu' in d) $('x-list').insertAdjacentHTML('beforeend', xrow({}, d.xneu)); if ('xweg' in d) { b.closest('.xr').remove(); calc() }
   if ('resume' in d) { if (active()) return $('d-err').textContent = 'Es läuft schon eine andere Arbeit.'; saveJob(D.id, D.prev); $('dlg').close(); tab = 'erf'; render() }
@@ -918,6 +1010,7 @@ if (CHEF) {
     };
     if ($('b-bildweg')) $('b-bildweg').onclick = () => { X.setze('stamm', 'titel', { deleted: true }); $('dlg').close(); toast('Foto entfernt', () => X.setze('stamm', 'titel', { deleted: false })) };
   };
+  $('ps-z').onchange = e => { psz = e.target.value; betr() };
   $('mw-z').onchange = e => { mwz = e.target.value; betr() };
   $('i-sich').onchange = async e => { const file = e.target.files[0]; if (file) await zurueckholen(file); e.target.value = '' };
   $('i-start').onchange = async e => {
@@ -945,11 +1038,12 @@ document.addEventListener('click', async e => {
   if (d.code) openCode(d.code, einl.find(x => x.code == d.code)?.name || '');
   if (d.ma) { const m = X.S.mitglieder[d.ma]; open({ kind: X.DEMO ? 'fest' : 'ma', id: d.ma }, `<h2>${esc(m.name)}</h2><div class="two">${f('p-name', 'Name', m.name, 'full')}${d.ma == X.id ? '' : `<label class="chk full"><input type="checkbox" id="p-aktiv"${m.aktiv ? ' checked' : ''}>Darf die App benutzen</label><p class="mute small full">Ohne Häkchen ist der Zugang gesperrt. Die erfassten Stunden bleiben erhalten.</p>`}</div>` + foot(false, '', X.DEMO ? '' : 'Speichern')) }
   if (d.amon) { amon = d.amon; wen = null; render() }
-  if (d.ajahr) { const y = +amon.slice(0, 4) + +d.ajahr + '', x = done().find(j => j.datum.startsWith(y)); amon = x ? x.datum.slice(0, 7) : y + amon.slice(4); wen = null; render() }
+  if (d.ajahr) { const y = +amon.slice(0, 4) + +d.ajahr + '', x = abrJobs().find(j => j.datum.startsWith(y)); amon = x ? x.datum.slice(0, 7) : y + amon.slice(4); wen = null; render() }
   if ('pdf' in d) pdf('Lohnarbeiten für ' + kname(rechL(wen)[0]) + ', ' + monat(amon), rechL(wen), j => j.arbeit);
   if ('copy' in d) copy(text(rechL(wen))); if ('csv' in d) csv(rechL(wen), 'Lohnarbeit ' + kname(rechL(wen)[0]) + ' ' + amon);
   if ('gneu' in d) openGbr(); if (d.gst) openGbr(d.gst);
-  if ('fuell' in d) fuellAuf();
+  if ('fuell' in d) fuellAuf(); if ('psdatei' in d) psmDatei(); if ('pspdf' in d) psmPdf();
+  if ('psauf' in d) { klappe('ps', true); psz = psmJobs().find(j => psmFehlt(j).length)?.datum.slice(0, 4) || ''; tab = 'betr'; render(); $('ps').scrollIntoView({ block: 'center' }) }
   if ('sichern' in d) { b.disabled = true; try { await sichern() } finally { b.disabled = false } }
   if (d.wfertig) { const alt = X.S.stamm[d.wfertig].data, m = { ...alt, id: d.wfertig }, w = alt.wart[+d.wi]; X.setze('stamm', d.wfertig, { data: { ...alt, wart: alt.wart.map((x, i) => i != +d.wi ? x : x.art == 'm' ? { ...x, am: day() } : { ...x, bei: zaehler(m) }) } }); toast(w.was + ' erledigt', () => X.setze('stamm', d.wfertig, { data: { ...X.S.stamm[d.wfertig].data, wart: alt.wart } })) }
   if (wen?.startsWith('gbr:') && ['gcopy', 'gpdf', 'gber', 'gmark', 'gzur'].some(k => k in d)) {
@@ -998,7 +1092,7 @@ function umbruch(s, b, g, f) {
 }
 document.addEventListener('change', e => { if (e.target.id == 'gbr-z') { gz = e.target.value; render(); $('gbr-z')?.focus({ preventScroll: true }) } });
 /* eigen: own columns for rows that carry their minutes in .min (machines of a partnership) */
-function pdf(titel, l, nach, eigen) {
+function pdf(titel, l, nach, eigen, statt) { /* statt: closing text instead of the hours */
   const sum = x => eigen ? minS(x) : x.reduce((a, j) => a + mins(j), 0);
   const kunde = tab == 'abr', PW = kunde ? 595 : 842, PH = kunde ? 842 : 595, R = 40, B = PW - 2 * R, G = 9, seiten = [];
   let s, y;
@@ -1023,10 +1117,12 @@ function pdf(titel, l, nach, eigen) {
   }
   const su = nach ? gruppen(l, nach).map(([n, x]) => [n, dez(sum(x))]) : [], li = PW - R - 250;
   y -= 10;
+  if (statt) for (const t of umbruch(statt, B, G, 0)) { if (y < R) neu(); txt(t, R, y); y -= 12 } else {
   for (const [n, h] of su) { const a = umbruch(n, 180, 11, 0); if (y - a.length * 14 < R + 34) neu(); txt(h, PW - R, y, 11, 0, true); for (const t of a) { txt(t, li, y, 11); y -= 14 } y -= 2 }
   if (y < R + 34) neu();
   strich(li, PW - R, y + 6, 1.2, 0); y -= 8; txt(xs.length ? 'Summe mit Fahrer' : 'Summe Stunden', li, y, 12, 1); txt(dez(sum(l)), PW - R, y, 12, 1, true); y -= 20;
   for (const [n, m] of xs) { const a = umbruch(n + ' ohne Fahrer', 180, 11, 1); if (y - a.length * 14 < R) neu(); txt(dez(m), PW - R, y, 11, 1, true); for (const t of a) { txt(t, li, y, 11, 1); y -= 14 } y -= 2 }
+  }
   seiten.forEach((q, i) => { s = q; txt(`Seite ${i + 1} von ${seiten.length}`, PW - R, 24, 8, 0, true) });
   const o = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Count ${seiten.length} /Kids [${seiten.map((_, i) => 5 + 2 * i + ' 0 R').join(' ')}] >>`, ...['Helvetica', 'Helvetica-Bold'].map(n => `<< /Type /Font /Subtype /Type1 /BaseFont /${n} /Encoding /WinAnsiEncoding >>`)];
   seiten.forEach((q, i) => { const t = q.join('\n'); o.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + 2 * i} 0 R >>`, `<< /Length ${t.length} >>\nstream\n${t}\nendstream`) });
