@@ -45,7 +45,8 @@ const istOffen = x => !x || !x.some(j => j.laeuft) && x.reduce((a, j) => j.von >
 const offen = () => { const m = dazu(); return plaene().filter(p => p.user_id == X.id && istOffen(m.get(p.id))).map(p => ({ ...p, schon: m.get(p.id) })) };
 const rest = p => { if (!p.schon || p.flaeche == null) return p.flaeche ?? null; const r = Math.round((p.flaeche - p.schon.reduce((a, j) => a + (j.flaeche || 0), 0)) * 100) / 100; return r > 0 ? r : null };
 const tut = j => j.fahrtZu && j.arbeit == FAHRT ? 'Fahrt zu ' + kname(j) : (j.arbeit || '') + ' bei ' + kname(j), FAHRT = 'Fahrzeit';
-const ptxt = p => [p.schlag, p.flaeche != null ? nf(p.flaeche) + ' ha' : '', mtxt(p), xnam(p)].filter(Boolean).join(', ');
+const mitTxt = p => (p.psm?.mittel || []).map(m => m.name + (m.menge ? ' ' + show(m.menge) + ' ' + m.einheit : '')).join(' und ');
+const ptxt = p => [p.schlag, p.flaeche != null ? nf(p.flaeche) + ' ha' : '', mtxt(p), xnam(p), mitTxt(p)].filter(Boolean).join(', ');
 const tagN = d => { const [y, m, t] = d.split('-'); return new Date(+y, m - 1, +t).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }) };
 /* break between two jobs: only a clock on this device, it is no working time and ends with the next start */
 /* ---------- Maschinen: Auswertung, Doppelplanung, Wartung ---------- */
@@ -256,35 +257,36 @@ const hinA = s => { const l = zuf(s), m = !l.length && Karte.mitte(s.g || []); r
    https://dipage.julius-kuehn.de/de/downloads  One record per product and field. Crop names and EPPO codes from the crop list of the BVL, January 2026 */
 const KULTUREN = Object.entries({ TRZAW: 'Winterweichweizen', TRZAS: 'Sommerweichweizen', TRZSP: 'Dinkel', TRZDU: 'Hartweizen', HORVW: 'Wintergerste', HORVS: 'Sommergerste', SECCW: 'Winterroggen', TTLWI: 'Wintertriticale', AVESA: 'Sommerhafer', AVESW: 'Winterhafer', BRSNW: 'Winterraps', BRSNS: 'Sommerraps', ZEAMX: 'Mais', VICFM: 'Ackerbohne', PIBSA: 'Futtererbse', GLXMA: 'Sojabohne', LUPAN: 'Blaue Lupine', SOLTU: 'Kartoffel', BEAVA: 'Zuckerrübe', BEAVC: 'Futterrübe', BRSOL: 'Weißkohl', BRSOR: 'Rotkohl', DAUCS: 'Möhre', ALLCE: 'Speisezwiebel', NNNFW: 'Wiesen, Weiden', NNKGS: 'Kleegras', NNNLK: 'Klee-Arten', MEDSA: 'Luzerne', LOLPE: 'Deutsches Weidelgras', LOLMU: 'Welsches Weidelgras', PHCTA: 'Phacelia', SINAL: 'Senf', RAPSO: 'Oelrettich', HELAN: 'Sonnenblume', LIUUT: 'Lein', YSTEG: 'Getreidestoppel', YSTBN: 'Rapsstoppel', YSTZE: 'Maisstoppel', YSTIL: 'Stilllegungsflächen' });
 const WINTER = ['TRZAW', 'TRZSP', 'HORVW', 'SECCW', 'TTLWI', 'AVESW', 'BRSNW'], EINHEIT = ['l/ha', 'ml/ha', 'kg/ha', 'g/ha'];
-const eigen = j => !!X.S.stamm[j.kundeId]?.data?.eigen, spritzt = n => /spritz|pflanzenschutz/i.test(n || '');
+const eigen = j => !!X.S.stamm[j.kundeId]?.data?.eigen, spritzt = n => /spritz|pflanzenschutz/i.test(n || ''), spritzJ = j => spritzt(j.arbeit) || spritzt(sname(j.geId, j.geraet));
 const abrJobs = () => done().filter(j => !eigen(j)); /* work for the own farm is never billed */
 /* year of the harvest: winter crops sown in autumn belong to the next year */
 const ernte = (eppo, d) => d ? String(+d.slice(0, 4) + (WINTER.includes(eppo) && +d.slice(5, 7) >= 8 ? 1 : 0)) : '';
 const psmOrt = j => { const s = feld(j), m = s?.g?.length && Karte.mitte(s.g); return m ? { b: m[0], l: m[1], ha: s.ha ?? null } : null };
 const ortVon = j => j.psm?.ort || psmOrt(j);
 function psmFehlt(j) {
-  const p = j.psm; if (!p) return ['alle Angaben zum Mittel'];
+  const p = j.psm; if (!p) return ['alle Angaben zum Mittel']; if (p.plan) return ['Bestätigung nach dem Spritzen']; /* still what the chef planned */
   const m = p.mittel || [], wie = (l, t) => l.length ? [t + (m.length > 1 ? ' bei ' + l.map(x => x.name || 'Mittel').join(', ') : '')] : [];
   return [...(p.kultur?.eppo && p.kultur.name ? [] : ['Kultur']), ...(m.length ? [] : ['Mittel']), ...wie(m.filter(x => !x.name), 'Name des Mittels'), ...wie(m.filter(x => !x.nr), 'Zulassungsnummer'), ...wie(m.filter(x => !(x.menge > 0)), 'Menge'),
     ...(p.an?.vor && p.an.nach ? [] : ['Name des Anwenders']), ...(j.flaeche > 0 ? [] : ['Fläche']), ...(ortVon(j) ? [] : [j.schlag ? 'Schlag auf der Karte' : 'Schlag'])];
 }
 /* everything with a record, plus spraying on the own fields where it was forgotten */
-const psmJobs = () => done().filter(j => j.psm || eigen(j) && spritzt(j.arbeit));
-const psmMittel = () => { const r = new Map(); for (const j of done()) for (const m of j.psm?.mittel || []) if (m.name && !r.has(m.name.toLowerCase())) r.set(m.name.toLowerCase(), m); return [...r.values()] };
+const psmJobs = () => done().filter(j => j.psm || eigen(j) && spritzJ(j));
+const psmMittel = () => { const r = new Map(); for (const j of [...done(), ...plaene()]) for (const m of j.psm?.mittel || []) if (m.name && !r.has(m.name.toLowerCase())) r.set(m.name.toLowerCase(), m); return [...r.values()] };
 const psmName = id => { const p = done().find(j => j.user_id == id && j.psm?.an?.nach)?.psm.an; if (p) return p; const t = wer(id).trim().split(/\s+/); return t.length > 1 ? { vor: t.slice(0, -1).join(' '), nach: t.at(-1) } : { vor: '', nach: t[0] } };
 const psmRow = (m = {}) => { const n = ++xn; return `<div class="two xr" data-id="${esc(m.id || '')}">${f('pm-' + n, 'Mittel', m.name, 'full class="m-name" list="ps-l" maxlength="120" placeholder="Name wie auf der Packung"')}${f('pn-' + n, 'Zulassungsnummer', m.nr, 'full class="m-nr" maxlength="30" autocapitalize="characters" placeholder="z. B. 012345-00"')}${f('pq-' + n, 'Menge je Hektar', show(m.menge), 'class="m-menge" inputmode="decimal" placeholder="z. B. 1,5"')}<label>Einheit<select class="m-ein" id="pe-${n}">${EINHEIT.map(e => `<option${e == m.einheit ? ' selected' : ''}>${e}</option>`).join('')}</select></label><button type="button" data-xweg>Entfernen</button></div>` };
 /* the crop last recorded on this field, only a suggestion */
 const psmKultur = (kid, schlag, datum) => done().find(j => j.psm?.kultur?.eppo && j.kundeId == kid && same(j.schlag, schlag) && j.datum <= datum && ernte(j.psm.kultur.eppo, datum) == j.psm.jahr && +new Date(datum) - new Date(j.datum) < 2e10)?.psm.kultur.eppo || '';
-function psmFeld(j) {
-  const p = j.psm || {}, k = p.kultur || {}, eppo = k.eppo || (j.schlag ? psmKultur(j.kundeId, j.schlag, j.datum) : ''), fest = KULTUREN.some(([c, n]) => c == eppo && (!k.name || n == k.name)), an = p.an || psmName(j.user_id), auf = !!j.psm || eigen(j) && spritzt(j.arbeit);
-  return `<label class="chk full"><input type="checkbox" id="j-psm"${auf ? ' checked' : ''}>Pflanzenschutzmittel ausgebracht</label><div class="full" id="ps-box"${auf ? '' : ' hidden'}><h3 style="margin:4px 0 6px">Pflanzenschutz</h3><p class="mute small" style="margin-bottom:12px">Fehlt noch etwas, speichere trotzdem und trag es bald nach. Als behandelt zählt die Fläche von oben.</p><div class="two">
+/* pl: form of an order, neu: work that was just finished or is added later. The chef plans the products, the record itself is made by the driver */
+function psmFeld(j, pl, neu) {
+  const p = j.psm || {}, k = p.kultur || {}, eppo = k.eppo || (j.schlag ? psmKultur(j.kundeId, j.schlag, j.datum) : ''), fest = KULTUREN.some(([c, n]) => c == eppo && (!k.name || n == k.name)), an = p.an || psmName(j.user_id), auf = !!j.psm || (pl || neu || eigen(j)) && spritzJ(j);
+  return `<label class="chk full"><input type="checkbox" id="j-psm"${auf ? ' checked' : ''}>Pflanzenschutzmittel ${pl ? 'einplanen' : 'ausgebracht'}</label><div class="full" id="ps-box"${auf ? '' : ' hidden'}><h3 style="margin:4px 0 6px">Pflanzenschutz</h3><p class="mute small" style="margin-bottom:12px">${pl ? 'Der Fahrer sieht die Mittel im Auftrag und bestätigt sie nach dem Spritzen. Was noch nicht feststeht, lässt du leer.' : (p.plan ? '<b>Vom Chef geplant.</b> Ändere, was anders war, und speichere nach dem Spritzen. ' : '') + 'Fehlt noch etwas, speichere trotzdem und trag es bald nach. Als behandelt zählt die Fläche von oben.'}</p><div class="two">
   <label class="full">Kultur<select id="ps-k"><option value="">Bitte wählen</option>${KULTUREN.map(([c, n]) => `<option value="${c}"${fest && c == eppo ? ' selected' : ''}>${n}</option>`).join('')}<option value="?"${eppo && !fest ? ' selected' : ''}>Andere Kultur</option></select></label>
   <div class="two full" id="ps-frei"${eppo && !fest ? '' : ' hidden'}>${f('ps-kn', 'Name der Kultur', fest ? '' : k.name, 'maxlength="80"')}${f('ps-kc', 'EPPO-Code', fest ? '' : k.eppo, 'maxlength="5" autocapitalize="characters" placeholder="fünf Zeichen"')}</div>
   ${f('ps-j', 'Erntejahr', p.jahr || ernte(eppo, j.datum), 'inputmode="numeric" maxlength="4"')}<span></span>${f('ps-v', 'BBCH von', k.von, 'inputmode="numeric" maxlength="2" placeholder="z. B. 31"')}${f('ps-b', 'BBCH bis', k.bis, 'inputmode="numeric" maxlength="2" placeholder="z. B. 32"')}</div>
   <div id="ps-list" style="margin-top:14px">${(p.mittel?.length ? p.mittel : [{}]).map(psmRow).join('')}</div><datalist id="ps-l">${psmMittel().map(m => `<option value="${esc(m.name)}">`).join('')}</datalist><button type="button" data-psneu>+ Weiteres Mittel</button>
-  <div class="two" style="margin-top:14px">${f('ps-av', 'Anwender Vorname', an.vor, 'maxlength="60"')}${f('ps-an', 'Anwender Nachname', an.nach, 'maxlength="60"')}</div></div>`;
+  <div class="two" style="margin-top:14px"${pl ? ' hidden' : ''}>${f('ps-av', 'Anwender Vorname', an.vor, 'maxlength="60"')}${f('ps-an', 'Anwender Nachname', an.nach, 'maxlength="60"')}</div></div>`;
 }
-function psmLies(j) {
+function psmLies(j, pl) {
   if (!$('j-psm')?.checked) return undefined;
   const w = i => $(i).value.trim(), alt = j.psm || {}, k = w('ps-k'), von = w('ps-v'), bis = w('ps-b'), code = w('ps-kc').toUpperCase(), jahr = w('ps-j');
   if (k == '?' && code && !/^[0-9A-Z]{5}$/.test(code)) throw Error('Der EPPO-Code hat fünf Zeichen, zum Beispiel ZEAMX für Mais.');
@@ -296,19 +298,21 @@ function psmLies(j) {
     if (Number.isNaN(menge) || menge === 0) throw Error((name || 'Mittel') + ': bitte die Menge je Hektar als Zahl eingeben, zum Beispiel 1,5.');
     return name || q('nr') || menge ? { id: r.dataset.id || crypto.randomUUID(), name, nr: q('nr').toUpperCase(), menge, einheit: q('ein') } : null;
   }).filter(Boolean);
-  const eppo = k == '?' ? code : k, zz = x => x && x.padStart(2, '0');
-  return { zeit: alt.zeit || new Date().toISOString(), an: { vor: w('ps-av'), nach: w('ps-an') }, kultur: { name: k == '?' ? w('ps-kn') : KULTUREN.find(([c]) => c == k)?.[1] || '', eppo, von: zz(von), bis: zz(bis) }, jahr: jahr || ernte(eppo, w('j-datum')), mittel };
+  const eppo = k == '?' ? code : k, zz = x => x && x.padStart(2, '0'), datum = w(pl ? 'a-datum' : 'j-datum');
+  /* the section opened by itself and nobody filled it in: only the own fields need a record then */
+  if (!mittel.length && (pl || !D.psHand && !j.psm && !stamm('kunde').find(x => same(x.name, w('j-kunde')))?.eigen)) return undefined;
+  return { ...(pl ? {} : { zeit: alt.zeit || new Date().toISOString(), an: { vor: w('ps-av'), nach: w('ps-an') } }), kultur: { name: k == '?' ? w('ps-kn') : KULTUREN.find(([c]) => c == k)?.[1] || '', eppo, von: zz(von), bis: zz(bis) }, jahr: jahr || ernte(eppo, datum), mittel };
 }
 /* keeps suggestions in step with the form until somebody changes them by hand */
 function psmForm(e) {
-  if (!$('j-psm')) return; const id = e.target.id, v = i => $(i).value;
+  if (!$('j-psm')) return; const id = e.target.id, v = i => $(i).value, a = D.kind == 'plan' ? 'a' : 'j', alt = (D.j || D.p).psm, von = l => l.some(x => id == a + '-' + x);
   if (id == 'j-psm') D.psHand = true;
-  else if (!D.psHand && !D.j.psm && ['j-arbeit', 'j-kunde'].includes(id)) { const kd = stamm('kunde').find(k => same(k.name, v('j-kunde'))); $('j-psm').checked = !!kd?.eigen && spritzt(sname(v('j-arbeit'))) }
+  else if (!D.psHand && !alt && von(['arbeit', 'ge'])) $('j-psm').checked = spritzt(sname(v(a + '-arbeit'))) || spritzt(sname(v(a + '-ge')));
   $('ps-box').hidden = !$('j-psm').checked;
-  if (['j-schlag', 'j-kunde'].includes(id) && !v('ps-k') && v('j-schlag')) { const kd = stamm('kunde').find(k => same(k.name, v('j-kunde'))), c = kd && psmKultur(kd.id, v('j-schlag'), v('j-datum')); if (KULTUREN.some(x => x[0] == c)) $('ps-k').value = c }
+  if (von(['schlag', 'kunde']) && !v('ps-k') && v(a + '-schlag')) { const kd = stamm('kunde').find(k => same(k.name, v(a + '-kunde'))), c = kd && psmKultur(kd.id, v(a + '-schlag'), v(a + '-datum')); if (KULTUREN.some(x => x[0] == c)) $('ps-k').value = c }
   $('ps-frei').hidden = v('ps-k') != '?';
   if (id == 'ps-j') D.jaHand = true;
-  else if (!D.jaHand && !D.j.psm?.jahr && ['ps-k', 'ps-kc', 'j-datum', 'j-schlag', 'j-kunde'].includes(id)) $('ps-j').value = ernte(v('ps-k') == '?' ? v('ps-kc').toUpperCase() : v('ps-k'), v('j-datum'));
+  else if (!D.jaHand && !alt?.jahr && (id == 'ps-k' || id == 'ps-kc' || von(['datum', 'schlag', 'kunde']))) $('ps-j').value = ernte(v('ps-k') == '?' ? v('ps-kc').toUpperCase() : v('ps-k'), v(a + '-datum'));
   if (id == 'j-wer' && e.type == 'change') { const a = psmName(D.psWer || D.j.user_id), n = psmName(v('j-wer')); if (v('ps-av') == a.vor && v('ps-an') == a.nach) { $('ps-av').value = n.vor; $('ps-an').value = n.nach } D.psWer = v('j-wer') }
   if (e.target.classList.contains('m-name')) { const m = psmMittel().find(m => same(m.name, e.target.value)), r = e.target.closest('.xr'); if (m && e.type == 'change') e.target.value = m.name; if (m && !r.querySelector('.m-nr').value) { r.querySelector('.m-nr').value = m.nr; r.querySelector('.m-ein').value = m.einheit } }
 }
@@ -405,7 +409,7 @@ function tick() {
 }
 const syncText = () => { const n = X.offen, z = X.zustand; return z == 'test' ? 'Testbetrieb, nur auf diesem Gerät' : z == 'speicher' ? 'Speichern auf dem Gerät nicht möglich' : z == 'abgelehnt' ? 'Einträge vom Server abgelehnt' : z == 'start' ? 'Verbinde' : z == 'anmelden' ? (n ? n + ' nicht übertragen' : '') : n ? n + (n > 1 ? ' Änderungen warten' : ' Änderung wartet') + ' auf Netz' : z == 'netz' ? 'Kein Netz' : 'Alles übertragen' };
 function item(j, mitKunde = true) {
-  return `<button class="item${j.abgerechnet ? ' abger' : ''}" data-job="${esc(j.id)}"><b>${esc(j.arbeit)}</b><b class="r">${md(mins(j))} h</b><span class="mute">${esc([mitKunde ? kname(j) : dDate(j.datum), CHEF ? wer(j.user_id) : '', j.schlag, mtxt(j), xtxt(j)].filter(Boolean).join(', '))}</span><span class="r mute">${j.flaeche != null ? nf(j.flaeche) + ' ha / ' : ''}${hm(j.von)} bis ${hm(j.bis)}</span>${j.abgerechnet && mitKunde ? `<span class="mute">Abgerechnet am ${esc(dDate(j.abgerechnet))}</span>` : ''}</button>`;
+  return `<button class="item${j.abgerechnet ? ' abger' : ''}" data-job="${esc(j.id)}"><b>${esc(j.arbeit)}</b><b class="r">${md(mins(j))} h</b><span class="mute">${esc([mitKunde ? kname(j) : dDate(j.datum), CHEF ? wer(j.user_id) : '', j.schlag, mtxt(j), xtxt(j)].filter(Boolean).join(', '))}</span><span class="r mute">${j.flaeche != null ? nf(j.flaeche) + ' ha / ' : ''}${hm(j.von)} bis ${hm(j.bis)}</span>${j.psm?.plan ? '<span class="miss full">Spritzmittel noch bestätigen</span>' : ''}${j.abgerechnet && mitKunde ? `<span class="mute">Abgerechnet am ${esc(dDate(j.abgerechnet))}</span>` : ''}</button>`;
 }
 /* PC view of the chef app: lists of work become tables, see also the wide rules in app.css */
 const BREIT = matchMedia('(min-width:1080px)'), breit = () => CHEF && BREIT.matches;
@@ -435,7 +439,7 @@ function erf() {
   const j = active(), l = offen(), next = l.find(p => p.datum <= day()), ziel = j?.fahrtZu && l.find(p => p.id == j.fahrtZu), pau = !j && zwi(); titel();
   $('hero').classList.toggle('on', !!j && !j.pauseSeit);
   $('what').textContent = j ? tut(j) + (j.pauseSeit ? ' (Pause)' : '') : pau ? 'Pause seit ' + hm(pau) + ' Uhr' : 'Stunden heute';
-  $('where').textContent = j ? [mtxt(j), xnam(j), j.schlag, j.flaeche != null ? nf(j.flaeche) + ' ha' : '', 'seit ' + hm(j.von) + ' Uhr'].filter(Boolean).join(', ') : next ? 'Als Nächstes: ' + tut(next) + (next.zeit ? ', ' + next.zeit + ' Uhr' : '') : '';
+  $('where').textContent = j ? [mtxt(j), xnam(j), j.schlag, j.flaeche != null ? nf(j.flaeche) + ' ha' : '', mitTxt(j), 'seit ' + hm(j.von) + ' Uhr'].filter(Boolean).join(', ') : next ? 'Als Nächstes: ' + tut(next) + (next.zeit ? ', ' + next.zeit + ' Uhr' : '') : '';
   const hin = j && X.S.auftraege[j.auftragId || j.fahrtZu]; $('hint').textContent = hin?.data?.notiz ? 'Hinweis: ' + hin.data.notiz : '';
   const ort = j && X.S.stamm[j.kundeId]?.data?.ort, sf = j && (feld(j) || feld(hin?.data)); if (sf?.notiz) $('hint').textContent += ($('hint').textContent ? '. ' : 'Hinweis: ') + sf.notiz;
   put($('map'), (hatKarte(sf) ? `<button data-karte="${esc(sf.id)}">Schlag auf der Karte</button>${hinA(sf)}` : '') + (ort ? mapA(ort, 'Hof in Google Maps öffnen') : '') || (j?.fahrtZu ? `<p>Für ${esc(kname(j))} fehlt noch die Anschrift, darum gibt es keinen Weg in Google Maps.${CHEF ? '' : ' Dein Chef kann sie eintragen.'}</p>${CHEF && X.S.stamm[j.kundeId] ? `<button data-st="${esc(j.kundeId)}">Anschrift eintragen</button>` : ''}` : ''));
@@ -663,6 +667,7 @@ $('login').addEventListener('submit', async e => {
 const NEUES = [
   { nr: 11, datum: '2026-12-30', punkte: [
     { t: 'Pflanzenschutz', x: 'Beim Eintrag einer Arbeit hältst du mit einem Häkchen fest, welches Mittel auf welchem Schlag ausgebracht wurde.' + (CHEF ? ' Alle Einträge stehen unter Betrieb bei „Pflanzenschutz“, am PC auch als Datei für die Behörde.' : '') },
+    { t: 'Spritzmittel planen', x: CHEF ? 'Wählst du in der Planung die Spritze oder die Arbeit „Spritzen“, trägst du Kultur, Mittel und Menge gleich mit ein. Der Fahrer sieht sie im Auftrag und bestätigt sie nach dem Spritzen.' : 'Hat der Chef Spritzmittel eingeplant, stehen sie mit Menge im Auftrag. Nach dem Spritzen prüfst du sie und speicherst.' },
     { t: 'Eigener Hof', x: 'Beim Kunden gibt es das Häkchen „Das ist der eigene Hof“. Diese Arbeiten erscheinen dann nicht mehr unter Abrechnen.', nur: 'chef' },
     { t: 'Füllhilfe', x: 'Unter Erfassen rechnet die Füllhilfe aus Fläche, Menge je Hektar und Fassgröße aus, wie viele Füllungen du brauchst und was in die letzte kommt.' },
     { t: 'Maschinen beim Nachtragen', x: 'Wählst du beim Nachtragen eine Arbeit, trägt die App das übliche Fahrzeug und Gerät gleich mit ein.' },
@@ -741,7 +746,7 @@ function openJob(id, o = {}) {
   ${f('j-bis', j.laeuft ? 'Ende (leer = läuft noch)' : 'Ende', j.bis == null ? '' : hm(j.bis), 'type="time"')}${j.pauseSeit ? '' : f('j-pause', 'Pause in Minuten', Math.round((j.pauseMs || 0) / 6e4) || '', 'inputmode="numeric"')}<p class="calc full" id="j-calc"></p>
   <label class="full">Arbeit<select id="j-arbeit">${ws.map(w => `<option value="${esc(w.id)}"${w.id == (j.arbeitId || '') ? ' selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label>${f('j-kunde', 'Kunde', j.kundeId ? kname(j) : j.kunde, 'full ' + pickA('kunde'))}
   ${f('j-schlag', 'Schlag', j.schlag)}${f('j-ha', 'Fläche in ha', show(j.flaeche), 'inputmode="decimal"')}${msel('j-fz', 'Fahrzeug', 'f', j.fzId, j.fahrzeug)}${msel('j-ge', 'Gerät', 'g', j.geId, j.geraet)}
-  ${xfeld(j.extra, true)}${psmFeld(j)}${j.auftragId && !j.laeuft ? `<label class="chk full"><input type="checkbox" id="j-weiter"${j.weiter ? ' checked' : ''}>Noch nicht fertig, ich führe den Auftrag später weiter</label>` : ''}<label class="full">Notiz<textarea id="j-notiz" rows="2">${esc(j.notiz)}</textarea></label>${amPC() && !j.laeuft && !o.j ? `<label class="chk full"><input type="checkbox" id="j-abg"${j.abgerechnet ? ' checked' : ''}>Abgerechnet</label>` : ''}</div>` + foot(!o.j, o.prev ? '<button type="button" data-resume>Doch weiterarbeiten</button>' : ''));
+  ${xfeld(j.extra, true)}${psmFeld(j, false, !!(o.prev || o.j))}${j.auftragId && !j.laeuft ? `<label class="chk full"><input type="checkbox" id="j-weiter"${j.weiter ? ' checked' : ''}>Noch nicht fertig, ich führe den Auftrag später weiter</label>` : ''}<label class="full">Notiz<textarea id="j-notiz" rows="2">${esc(j.notiz)}</textarea></label>${amPC() && !j.laeuft && !o.j ? `<label class="chk full"><input type="checkbox" id="j-abg"${j.abgerechnet ? ' checked' : ''}>Abgerechnet</label>` : ''}</div>` + foot(!o.j, o.prev ? '<button type="button" data-resume>Doch weiterarbeiten</button>' : ''));
 }
 function openPlan(id) {
   const p = id ? plaene().find(p => p.id == id) : { user_id: X.S.mitglieder[pwer]?.aktiv ? pwer : X.id, datum: pday < day() ? day() : pday }; if (!p) return;
@@ -751,17 +756,17 @@ function openPlan(id) {
   ${f('a-datum', 'Datum', p.datum, 'type="date"')}${f('a-zeit', 'Uhrzeit (freiwillig)', p.zeit, 'type="time"')}${f('a-kunde', 'Kunde', p.kundeId ? kname(p) : p.kunde, 'full ' + pickA('kunde'))}
   <label class="full">Arbeit<select id="a-arbeit">${id ? '' : '<option value="">Bitte wählen</option>'}${ws.map(w => `<option value="${esc(w.id)}"${w.id == p.arbeitId ? ' selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label>
   ${msel('a-fz', 'Fahrzeug', 'f', p.fzId, p.fahrzeug)}${msel('a-ge', 'Gerät', 'g', p.geId, p.geraet)}${f('a-schlag', 'Schlag', p.schlag)}${f('a-ha', 'Fläche in ha', show(p.flaeche), 'inputmode="decimal"')}
-  ${xfeld(p.extra)}<label class="full">Hinweis für den Fahrer<textarea id="a-notiz" rows="2" placeholder="z. B. Zufahrt von Norden">${esc(p.notiz)}</textarea></label></div>` + foot(id));
+  ${psmFeld(p, true)}${xfeld(p.extra)}<label class="full">Hinweis für den Fahrer<textarea id="a-notiz" rows="2" placeholder="z. B. Zufahrt von Norden">${esc(p.notiz)}</textarea></label></div>` + foot(id));
 }
 function savePlan(v, { id, p }) {
-  const k = v['a-kunde'].trim(), a = v['a-arbeit'], ha = num(v['a-ha']);
+  const k = v['a-kunde'].trim(), a = v['a-arbeit'], ha = num(v['a-ha']), psm = psmLies(p, true);
   if (!v['a-datum']) throw Error('Bitte ein Datum wählen.'); if (v['a-datum'] < day() && v['a-datum'] != p.datum) throw Error('Das Datum liegt in der Vergangenheit.');
   if (!k) throw Error('Bitte einen Kunden eintragen.'); if (!a) throw Error('Bitte eine Arbeit wählen.'); if (Number.isNaN(ha)) throw Error('Fläche: bitte eine Zahl eingeben, zum Beispiel 4,5.');
   const warn = doppelt([{ id, user_id: v['a-wer'], datum: v['a-datum'], zeit: v['a-zeit'], fzId: v['a-fz'], geId: v['a-ge'], extra: xread() }], id).join(' ');
   if (warn && D.warn != warn) { D.warn = warn; $('form').querySelector('[type=submit]').textContent = 'Trotzdem speichern'; throw Error(warn) }
   const kid = p.kundeId && same(k, kname(p)) ? p.kundeId : kundeId(k);
   pwer = v['a-wer']; pday = v['a-datum'];
-  X.setze('auftraege', id, { user_id: pwer, deleted: false, data: { datum: pday, zeit: v['a-zeit'], kundeId: kid, kunde: sname(kid, k), arbeitId: a, arbeit: sname(a, p.arbeit), fzId: v['a-fz'], fahrzeug: v['a-fz'] && sname(v['a-fz'], p.fahrzeug), geId: v['a-ge'], geraet: v['a-ge'] && sname(v['a-ge'], p.geraet), extra: xread(), schlag: v['a-schlag'].trim(), schlagId: p.schlag == v['a-schlag'].trim() && p.kundeId == kid && p.schlagId || sfind(kid, v['a-schlag']), flaeche: ha, notiz: v['a-notiz'].trim() } });
+  X.setze('auftraege', id, { user_id: pwer, deleted: false, data: { datum: pday, zeit: v['a-zeit'], kundeId: kid, kunde: sname(kid, k), arbeitId: a, arbeit: sname(a, p.arbeit), fzId: v['a-fz'], fahrzeug: v['a-fz'] && sname(v['a-fz'], p.fahrzeug), geId: v['a-ge'], geraet: v['a-ge'] && sname(v['a-ge'], p.geraet), extra: xread(), schlag: v['a-schlag'].trim(), schlagId: p.schlag == v['a-schlag'].trim() && p.kundeId == kid && p.schlagId || sfind(kid, v['a-schlag']), flaeche: ha, notiz: v['a-notiz'].trim(), ...(psm ? { psm } : {}) } });
 }
 function kundeId(name) {
   const k = stamm('kunde').find(k => same(k.name, name)); if (k) return k.id;
@@ -886,7 +891,7 @@ $('form').addEventListener('submit', async e => {
       if (!(n.kundeId && same(k, kname(n)))) { n.kundeId = kundeId(k); n.kunde = k }
       if (!(n.schlagId && n.schlag == D.j.schlag && n.kundeId == D.j.kundeId)) n.schlagId = sfind(n.kundeId, n.schlag);
       /* the place is kept with the record, it must not change when the field is changed or deleted later */
-      delete n.psm; if (ps) { const ort = psmOrt(n) || (same(n.schlag, D.j.schlag) && n.kundeId == D.j.kundeId ? D.j.psm?.ort : null); n.psm = { ...ps, ...(ort ? { ort } : {}) } }
+      delete n.psm; if (ps) { const ort = psmOrt(n) || (same(n.schlag, D.j.schlag) && n.kundeId == D.j.kundeId ? D.j.psm?.ort : null); n.psm = { ...ps, ...(ort ? { ort } : {}), ...(n.laeuft && D.j.psm?.plan ? { plan: true } : {}) } }
       saveJob(id, n); if (!n.laeuft) mon = n.datum.slice(0, 7);
       if (D.neu) startLeer();
     }
@@ -955,7 +960,7 @@ function beginne(j, von = Date.now()) {
 function los(id, fahrt) {
   const p = offen().find(p => p.id == id); if (!p || Date.now() - losUm < 1200) return; losUm = Date.now(); /* a double tap must not start the next order too */
   const { kundeId, kunde, arbeitId, fzId, geId } = p, j = { user_id: X.id, bis: null, pauseMs: 0, pauseSeit: null, kundeId, kunde, fzId, fahrzeug: sname(fzId, p.fahrzeug), geId, geraet: sname(geId, p.geraet), notiz: '', abgerechnet: '' };
-  beginne(fahrt ? { ...j, arbeitId: '', arbeit: FAHRT, schlag: '', flaeche: null, fahrtZu: id } : { ...j, arbeitId, arbeit: sname(arbeitId, p.arbeit), schlag: p.schlag, schlagId: p.schlagId || '', flaeche: rest(p), extra: p.extra || [], auftragId: id });
+  beginne(fahrt ? { ...j, arbeitId: '', arbeit: FAHRT, schlag: '', flaeche: null, fahrtZu: id } : { ...j, arbeitId, arbeit: sname(arbeitId, p.arbeit), schlag: p.schlag, schlagId: p.schlagId || '', flaeche: rest(p), extra: p.extra || [], auftragId: id, ...(p.psm ? { psm: { ...p.psm, plan: true, mittel: p.psm.mittel.map(m => ({ ...m, id: crypto.randomUUID() })) } } : {}) }); /* own ids, an order may be continued on another day */
 }
 if (CHEF) { $('s-wer').onchange = startText; $('s-list').onchange = e => { if (e.target.className == 'xw') e.target.closest('.xr').querySelector('.xa').parentElement.hidden = !e.target.value } }
 $('b-start').onclick = () => {

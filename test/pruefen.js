@@ -1,8 +1,9 @@
 /* Was gerade geprüft werden soll. Bei jeder neuen Testfassung anpassen: Fassung hochzählen, Punkte austauschen. */
 window.PRUEFEN = {
-  fassung: 'Test 29',
+  fassung: 'Test 30',
   text: 'Neu ist ein zweiter Testbetrieb mit eigener Chef- und Mitarbeiter-App. Beide teilen sich nur die GbR-Maschinen. Dazu in der Chef-App: Besitzer je Maschine (eigener Hof oder GbR), getrennte Abrechnung mit der GbR, Datensicherung, Auswertung je Maschine, Wartung und Warnung bei doppelter Planung. In beiden Apps: Füllhilfe.',
   punkte: [
+    { id: 't30-plan', titel: 'Spritzmittel in der Planung', wie: 'Chef-App: Unter Planung einen Auftrag mit dem Gerät „Spritze“ anlegen. Darunter erscheint „Pflanzenschutz“ mit Kultur, Mittel und Menge. Den Auftrag für heute dem Mitarbeiter geben und speichern. In der Mitarbeiter-App stehen die Mittel im Auftrag. Starten, dann „Fertig“: Die Angaben sind schon ausgefüllt und werden mit Speichern bestätigt.' },
     { id: 't29-psm', titel: 'Pflanzenschutz auf eigenen Feldern', wie: 'Chef-App, Betrieb 1: Unter Betrieb „Pflanzenschutz“ öffnen. Ein Eintrag ist vollständig, bei einem fehlen die Angaben. Den zweiten antippen, Kultur und Mittel eintragen und speichern. Am PC danach „Datei für die Behörde“ und „PDF zum Nachsehen“ antippen.' },
     { id: 't29-hof', titel: 'Eigener Hof', wie: 'Unter Betrieb, Kunden ist „Eigener Hof Muster“ als eigener Hof angehakt. Seine Arbeiten stehen unter Stunden, aber nicht unter Abrechnen.' },
     { id: 't27-nachtrag', titel: 'Maschinen beim Nachtragen', wie: 'In Betrieb 2 (Chef-App) unter Erfassen „Nachtragen“ und als Arbeit „Getreide abfahren“ wählen: Fahrzeug und Anhänger stehen gleich da. Kunde und Zeiten eintragen und speichern. In Betrieb 1 am PC steht die Nutzung danach unter Abrechnen ganz unten beim Nachbarbetrieb, mit dem Kundennamen.' },
